@@ -1,0 +1,46 @@
+plugins { id 'com.android.application' }
+
+def ks = System.getenv('KEYSTORE_FILE')
+
+android {
+    namespace 'ir.farmande_word'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'ir.farmande_word.test'   // نسخهٔ تست: کنار نسخهٔ اصلی نصب می‌شود
+        minSdk 21
+        targetSdk 34
+        versionCode 100 + (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger()
+        versionName '1.1'
+        manifestPlaceholders = [
+            marketApplicationId: 'ir.mservices.market',
+            marketBindAddress  : 'ir.mservices.market.InAppBillingService.BIND',
+            marketPermission   : 'ir.mservices.market.BILLING'
+        ]
+        // کلید عمومی پنل مایکت
+        buildConfigField "String", "IAB_PUBLIC_KEY", "\"MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDNeWK4jv1rGv/KDrzmbKGI5t6CvnxS8FwppsWZ3b58Kk0jGb82IRWgrawnsLkBQcnJ9SEe7so83ZBTsLvmJCT3Fg2OEJj0HiRkzPVS3fJf/OrHsm34BYjj6/V/utBpnBgSvlnLxPQHJUKlp2PzZ/QyB2HjYJ7VPlGSqyD6rVX3dwIDAQAB\""
+    }
+    buildFeatures { buildConfig true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+    if (ks) {
+        signingConfigs {
+            release {
+                storeFile file(ks)
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias System.getenv('KEY_ALIAS')
+                keyPassword System.getenv('KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (ks) signingConfig signingConfigs.release
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'androidx.webkit:webkit:1.8.0'
+    implementation 'com.github.myketstore:myket-billing-client:1.6'
+}

@@ -1,0 +1,21 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/client/online.css"><title>harness</title></head><body style="margin:0;background:#222">
+<div id="modeSelect"><button id="mmOffline">offline</button>
+<button class="mm-card mm-on" id="mmOnline" type="button"><span class="mm-soon">soon</span></button></div>
+<canvas id="gameCanvas"></canvas><button id="endTurnBtn" onclick="endPlayerTurn()">end</button>
+<script>
+/* موتور ساختگی: همان توابع و متغیرهایی که پل آنلاین از موتور واقعی استفاده می‌کند */
+let chosenStartCountry = 'IRN', chosenDifficulty = 'normal', gameState = null, selectedHexKey = null;
+const validMoveHexes = new Set(), validAttackHexes = new Set();
+function generateWorldMap() {}
+function startNewGameCore() {
+  const r = Math.random(); window.__seedFirst = r;
+  gameState = { turn: 1, playerCountry: chosenStartCountry, log: [], countries: { ITA: { alliance: 'EURO' }, IRN: {}, RUS: {}, VAT: {}, AND: {}, MCO: {} }, cities: { c_rom: { id: 'c_rom', owner: 'ITA' }, c_vat: { id: 'c_vat', owner: 'VAT' }, c_thr: { id: 'c_thr', owner: 'IRN' }, c_mow: { id: 'c_mow', owner: 'RUS' } }, pad: 'x'.repeat(400000) + Math.random() };
+}
+async function endPlayerTurn() { window._turnBusy = true; await new Promise(r => setTimeout(r, 50)); gameState.turn++; gameState.log.push(gameState.playerCountry); window._turnBusy = false; }
+function runCountryAI() {} function stepAIWarships() {} function stepAllyWarSupport() {}
+function migrateSaveState(s) { return s; } function ensureStartingBases() {} function invalidateWarCache() {} function ensureNavalState() {} function markMapDirty() {}
+function updateHUD() {} function centerOnCapital() {} function closeBottomPanel() {} function closeModal() {} function showToast() {}
+window.pgOwns = id => false;
+</script>
+<script src="/client/online.js"></script></body></html>

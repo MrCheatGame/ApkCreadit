@@ -1,0 +1,33 @@
+name = "jang-akhar-test"
+main = "commander-online/backend/src/index.js"
+compatibility_date = "2025-01-01"
+
+[assets]
+directory = "commander-online/dist"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "commander-db-test"
+database_id = "PUT-TEST-DATABASE-ID-HERE"
+
+[[durable_objects.bindings]]
+name = "MATCHMAKER"
+class_name = "Matchmaker"
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+[[durable_objects.bindings]]
+name = "MATCHROOM"
+class_name = "MatchRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Matchmaker", "Lobby", "MatchRoom"]
+
+[vars]
+TEAM_SIZE = "4"
+IAP_ENABLED = "1"
+IAP_PROVIDER = "myket"
+MYKET_PACKAGE = "ir.farmande_word"

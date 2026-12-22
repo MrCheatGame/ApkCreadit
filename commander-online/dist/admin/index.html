@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>مرکز فرماندهی — پنل ادمین جنگ آخر</title>
+<style>
+:root{--bg:#0a0f1a;--bg2:#0f1626;--card:#131c2f;--card2:#18233a;--line:#243350;--tx:#e8eef9;--mut:#8b9bb8;--acc:#fbbf24;--acc2:#f59e0b;--ok:#34d399;--bad:#f87171;--info:#60a5fa;--vio:#a78bfa;--r:16px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:Tahoma,'Vazirmatn','Segoe UI',system-ui,sans-serif;font-size:14px;line-height:1.6}
+body{background:radial-gradient(900px 500px at 85% -10%,rgba(251,191,36,.08),transparent 60%),radial-gradient(700px 500px at 0% 110%,rgba(96,165,250,.07),transparent 60%),var(--bg);min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{background:#0b1322;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;width:100%;outline:none;transition:border-color .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--acc)}
+input[type=checkbox]{width:auto}
+.ltr{direction:ltr;text-align:left}
+button{cursor:pointer;border:0;border-radius:12px;padding:10px 16px;background:var(--card2);border:1px solid var(--line);font-weight:700;transition:transform .08s,background .15s}
+button:active{transform:scale(.97)}button:disabled{opacity:.5;cursor:not-allowed}
+.btn-p{background:linear-gradient(180deg,var(--acc),var(--acc2));color:#1b1203;border-color:transparent}
+.btn-d{background:rgba(248,113,113,.14);color:var(--bad);border-color:rgba(248,113,113,.4)}
+.btn-g{background:rgba(52,211,153,.14);color:var(--ok);border-color:rgba(52,211,153,.4)}
+.btn-s{padding:6px 11px;font-size:12.5px;border-radius:10px}
+.hide{display:none!important}
+/* layout */
+#app{display:flex;min-height:100vh}
+#side{width:232px;flex:none;background:rgba(10,15,26,.85);border-left:1px solid var(--line);padding:18px 12px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px;backdrop-filter:blur(8px)}
+.brand{display:flex;align-items:center;gap:10px;padding:6px 8px 16px;font-weight:900;font-size:16px}
+.brand i{font-style:normal;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--acc),#b45309);font-size:20px;box-shadow:0 6px 18px rgba(245,158,11,.35)}
+.brand small{display:block;font-weight:400;color:var(--mut);font-size:11px}
+.nav{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;color:var(--mut);font-weight:700;background:none;border:0;text-align:right;width:100%}
+.nav.on{background:rgba(251,191,36,.12);color:var(--acc);box-shadow:inset 0 0 0 1px rgba(251,191,36,.3)}
+.nav span.ic{font-size:18px;width:22px;text-align:center}
+#main{flex:1;min-width:0;padding:22px clamp(14px,3vw,34px) 60px;max-width:1200px}
+h1{font-size:21px;margin:0 0 4px}h2{font-size:16px;margin:0 0 12px}
+.sub{color:var(--mut);font-size:12.5px}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap}.top .sp{flex:1}
+.card{background:linear-gradient(180deg,var(--card),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
+.grid{display:grid;gap:12px}.g4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.g2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.stat{padding:14px 16px;border-radius:var(--r);background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);position:relative;overflow:hidden}
+.stat b{display:block;font-size:24px;font-weight:900;margin-top:2px}.stat span{color:var(--mut);font-size:12px}.stat em{position:absolute;left:10px;top:8px;font-style:normal;font-size:22px;opacity:.9}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>.grow{flex:1;min-width:120px}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;background:rgba(148,163,184,.14);border:1px solid var(--line);color:var(--tx)}
+.chip.ok{background:rgba(52,211,153,.14);color:var(--ok);border-color:rgba(52,211,153,.35)}.chip.bad{background:rgba(248,113,113,.14);color:var(--bad);border-color:rgba(248,113,113,.35)}.chip.acc{background:rgba(251,191,36,.14);color:var(--acc);border-color:rgba(251,191,36,.35)}.chip.vio{background:rgba(167,139,250,.14);color:var(--vio);border-color:rgba(167,139,250,.35)}
+.chip button{background:none;border:0;padding:0 2px;color:inherit;font-size:14px;line-height:1}
+.list>.it{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid rgba(36,51,80,.6)}.list>.it:last-child{border:0}
+.it .grow{flex:1;min-width:0}.it b{font-weight:800}.it .sub{display:block}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:900;background:linear-gradient(135deg,#334155,#1e293b);flex:none;border:1px solid var(--line)}
+.dot{width:9px;height:9px;border-radius:50%;background:#475569;display:inline-block}.dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.bar{height:7px;border-radius:9px;background:#0b1322;overflow:hidden;border:1px solid var(--line)}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc2),var(--acc))}
+label.f{display:block;font-size:12.5px;color:var(--mut);margin:10px 0 5px;font-weight:700}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.tabs button{padding:7px 14px;border-radius:99px;font-size:13px}.tabs button.on{background:rgba(251,191,36,.15);color:var(--acc);border-color:rgba(251,191,36,.45)}
+/* modal */
+#modal{position:fixed;inset:0;z-index:50;background:rgba(2,6,14,.72);display:none;align-items:flex-end;justify-content:center;backdrop-filter:blur(3px)}
+#modal.on{display:flex}
+#sheet{width:min(100%,680px);max-height:92vh;overflow-y:auto;background:linear-gradient(180deg,var(--card2),var(--bg2));border:1px solid var(--line);border-radius:22px 22px 0 0;padding:18px 18px calc(24px + env(safe-area-inset-bottom));animation:up .22s both}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+@media(min-width:760px){#modal{align-items:center}#sheet{border-radius:22px}}
+.sh-h{display:flex;align-items:center;gap:10px;margin-bottom:12px}.sh-h h2{margin:0;flex:1}
+#toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+#toast div{background:#0b1322;border:1px solid var(--line);padding:10px 18px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);animation:up .2s both;font-weight:700;max-width:90vw}
+#toast .ok{border-color:rgba(52,211,153,.6);color:var(--ok)}#toast .bad{border-color:rgba(248,113,113,.6);color:var(--bad)}
+/* login */
+#login{min-height:100vh;display:grid;place-items:center;padding:20px}
+.lg{width:min(100%,400px);text-align:center}
+.lg .logo{width:84px;height:84px;margin:0 auto 14px;border-radius:26px;display:grid;place-items:center;font-size:44px;background:linear-gradient(135deg,var(--acc),#92400e);box-shadow:0 16px 50px rgba(245,158,11,.35);animation:fl 3s ease-in-out infinite}
+@keyframes fl{50%{transform:translateY(-6px)}}
+.lg .card{text-align:right;margin-top:18px}
+.err{color:var(--bad);font-size:12.5px;min-height:18px;margin-top:8px}
+/* table-ish */
+.bars{display:flex;align-items:flex-end;gap:5px;height:90px;margin-top:8px}.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;font-size:10px;color:var(--mut);height:100%}.bars i{display:block;width:100%;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,var(--acc),var(--acc2));min-height:3px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:13px}.kv span{color:var(--mut)}
+.switch{position:relative;width:50px;height:28px;flex:none;border-radius:99px;background:#223049;border:1px solid var(--line);padding:0}.switch::after{content:'';position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:#94a3b8;transition:.2s}.switch.on{background:rgba(52,211,153,.35);border-color:var(--ok)}.switch.on::after{right:27px;background:var(--ok)}
+/* mobile */
+#bnav{display:none}
+@media(max-width:820px){
+  #side{display:none}#main{padding:14px 12px 96px}
+  #bnav{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:40;background:rgba(10,15,26,.96);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));backdrop-filter:blur(10px);overflow-x:auto}
+  #bnav button{flex:1;min-width:62px;background:none;border:0;padding:6px 2px;font-size:10.5px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:1px}
+  #bnav button.on{color:var(--acc)}#bnav .ic{font-size:20px}
+}
+.nm-tick{display:inline-block;position:relative;width:1.2em;height:1.2em;vertical-align:-.24em;margin-inline-start:4px;flex:none;cursor:pointer;-webkit-text-fill-color:initial;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='.6' y2='1'%3E%3Cstop offset='0' stop-color='%2363c1ff'/%3E%3Cstop offset='.5' stop-color='%232494ee'/%3E%3Cstop offset='1' stop-color='%231065c4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M40.9 10.0L47.0 3.1Q50.0 0.0 53.0 3.1L59.1 10.0L67.7 6.5Q71.7 5.0 73.0 9.0L75.6 17.9L84.8 18.4Q89.1 18.8 88.5 23.1L86.9 32.2L95.1 36.7Q98.7 38.9 96.4 42.4L91.0 50.0L96.4 57.6Q98.7 61.1 95.1 63.3L86.9 67.8L88.5 76.9Q89.1 81.2 84.8 81.6L75.6 82.1L73.0 91.0Q71.7 95.0 67.7 93.5L59.1 90.0L53.0 96.9Q50.0 100.0 47.0 96.9L40.9 90.0L32.3 93.5Q28.3 95.0 27.0 91.0L24.4 82.1L15.2 81.6Q10.9 81.2 11.5 76.9L13.1 67.8L4.9 63.3Q1.3 61.1 3.6 57.6L9.0 50.0L3.6 42.4Q1.3 38.9 4.9 36.7L13.1 32.2L11.5 23.1Q10.9 18.8 15.2 18.4L24.4 17.9L27.0 9.0Q28.3 5.0 32.3 6.5L40.9 10.0Z' fill='url%28%23a%29'/%3E%3Cpath d='M40.9 10.0L47.0 3.1Q50.0 0.0 53.0 3.1L59.1 10.0L67.7 6.5Q71.7 5.0 73.0 9.0L75.6 17.9L84.8 18.4Q89.1 18.8 88.5 23.1L86.9 32.2L95.1 36.7Q98.7 38.9 96.4 42.4L91.0 50.0L96.4 57.6Q98.7 61.1 95.1 63.3L86.9 67.8L88.5 76.9Q89.1 81.2 84.8 81.6L75.6 82.1L73.0 91.0Q71.7 95.0 67.7 93.5L59.1 90.0L53.0 96.9Q50.0 100.0 47.0 96.9L40.9 90.0L32.3 93.5Q28.3 95.0 27.0 91.0L24.4 82.1L15.2 81.6Q10.9 81.2 11.5 76.9L13.1 67.8L4.9 63.3Q1.3 61.1 3.6 57.6L9.0 50.0L3.6 42.4Q1.3 38.9 4.9 36.7L13.1 32.2L11.5 23.1Q10.9 18.8 15.2 18.4L24.4 17.9L27.0 9.0Q28.3 5.0 32.3 6.5L40.9 10.0Z' fill='none' stroke='%23fff' stroke-opacity='.3' stroke-width='3' transform='translate%285 5%29 scale%28.9%29'/%3E%3Cpath d='M31 52L44 65L70 37' fill='none' stroke='%230a4f99' stroke-opacity='.45' stroke-width='12' stroke-linecap='round' stroke-linejoin='round' transform='translate%281.5 3%29'/%3E%3Cpath d='M31 52L44 65L70 37' fill='none' stroke='%23fff' stroke-width='12' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;animation:tkPop .6s cubic-bezier(.2,1.6,.4,1) both,tkGlow 2.6s ease-in-out .6s infinite}
+.nm-tick::before{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 38%,rgba(255,255,255,.85) 50%,transparent 62%) 160% 0/280% 100% no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M40.9 10.0L47.0 3.1Q50.0 0.0 53.0 3.1L59.1 10.0L67.7 6.5Q71.7 5.0 73.0 9.0L75.6 17.9L84.8 18.4Q89.1 18.8 88.5 23.1L86.9 32.2L95.1 36.7Q98.7 38.9 96.4 42.4L91.0 50.0L96.4 57.6Q98.7 61.1 95.1 63.3L86.9 67.8L88.5 76.9Q89.1 81.2 84.8 81.6L75.6 82.1L73.0 91.0Q71.7 95.0 67.7 93.5L59.1 90.0L53.0 96.9Q50.0 100.0 47.0 96.9L40.9 90.0L32.3 93.5Q28.3 95.0 27.0 91.0L24.4 82.1L15.2 81.6Q10.9 81.2 11.5 76.9L13.1 67.8L4.9 63.3Q1.3 61.1 3.6 57.6L9.0 50.0L3.6 42.4Q1.3 38.9 4.9 36.7L13.1 32.2L11.5 23.1Q10.9 18.8 15.2 18.4L24.4 17.9L27.0 9.0Q28.3 5.0 32.3 6.5L40.9 10.0Z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M40.9 10.0L47.0 3.1Q50.0 0.0 53.0 3.1L59.1 10.0L67.7 6.5Q71.7 5.0 73.0 9.0L75.6 17.9L84.8 18.4Q89.1 18.8 88.5 23.1L86.9 32.2L95.1 36.7Q98.7 38.9 96.4 42.4L91.0 50.0L96.4 57.6Q98.7 61.1 95.1 63.3L86.9 67.8L88.5 76.9Q89.1 81.2 84.8 81.6L75.6 82.1L73.0 91.0Q71.7 95.0 67.7 93.5L59.1 90.0L53.0 96.9Q50.0 100.0 47.0 96.9L40.9 90.0L32.3 93.5Q28.3 95.0 27.0 91.0L24.4 82.1L15.2 81.6Q10.9 81.2 11.5 76.9L13.1 67.8L4.9 63.3Q1.3 61.1 3.6 57.6L9.0 50.0L3.6 42.4Q1.3 38.9 4.9 36.7L13.1 32.2L11.5 23.1Q10.9 18.8 15.2 18.4L24.4 17.9L27.0 9.0Q28.3 5.0 32.3 6.5L40.9 10.0Z'/%3E%3C/svg%3E") center/contain no-repeat;animation:tkShine 3.2s ease-in-out infinite}
+.nm-tick::after{content:'';position:absolute;top:50%;left:50%;width:3px;height:3px;margin:-1.5px;border-radius:50%;opacity:0;pointer-events:none}
+.nm-tick.burst{animation:tkSpin .8s cubic-bezier(.3,1.5,.5,1)}
+.nm-tick.burst::after{animation:tkBurst .8s ease-out}
+@keyframes tkPop{from{transform:scale(0) rotate(-120deg)}}
+@keyframes tkGlow{0%,100%{filter:drop-shadow(0 0 1px rgba(56,170,255,.35))}50%{filter:drop-shadow(0 0 6px rgba(56,170,255,.95))}}
+@keyframes tkShine{0%,55%{background-position:160% 0}90%,100%{background-position:-60% 0}}
+@keyframes tkSpin{40%{transform:scale(1.55) rotate(200deg)}100%{transform:rotate(360deg)}}
+@keyframes tkBurst{0%{opacity:1;box-shadow:0 0 #7dd3fc,0 0 #fde68a,0 0 #fff,0 0 #7dd3fc,0 0 #fde68a,0 0 #fff}100%{opacity:0;box-shadow:0 -1.3em #7dd3fc,1.1em -.65em #fde68a,1.1em .65em #fff,0 1.3em #7dd3fc,-1.1em .65em #fde68a,-1.1em -.65em #fff}}
+@media(prefers-reduced-motion:reduce){.nm-tick,.nm-tick::before,.nm-tick::after{animation:none}}
+.nm-title{display:inline-block;font-size:10px;font-weight:700;margin-inline-start:6px;padding:0 7px;border-radius:99px;background:rgba(167,139,250,.18);border:1px solid rgba(167,139,250,.45);color:#c4b5fd;vertical-align:middle;-webkit-text-fill-color:#c4b5fd}
+.nm-glow{text-shadow:0 0 8px currentColor}
+.nm-rainbow,.nm-gold,.nm-fire{background-size:200% auto;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:nmMove 3s linear infinite}
+.nm-rainbow{background-image:linear-gradient(90deg,#f87171,#fbbf24,#34d399,#60a5fa,#a78bfa,#f87171)}
+.nm-gold{background-image:linear-gradient(90deg,#b45309,#fde68a,#f59e0b,#fff7d6,#b45309)}
+.nm-fire{background-image:linear-gradient(90deg,#ef4444,#f97316,#facc15,#f97316,#ef4444)}
+@keyframes nmMove{to{background-position:-200% center}}
+.preview{text-align:center;font-size:20px;font-weight:900;padding:14px;border-radius:12px;background:#0b1322;border:1px dashed var(--line);margin-bottom:6px}
+.sw{width:32px;height:32px;border-radius:50%;padding:0;border:2px solid var(--line)}.sw.on{border-color:#fff;box-shadow:0 0 0 2px var(--acc)}
+.scroll{max-height:280px;overflow-y:auto}
+.pill-o{font-size:11px;color:var(--mut)}
+
+/* پشتیبانی */
+.nb{margin-right:auto;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--bad);color:#fff;font-size:11px;display:inline-grid;place-items:center;animation:pl 1.6s infinite}
+#bnav .nb{position:absolute;top:0;margin:0 0 0 -26px}#bnav button{position:relative}
+@keyframes pl{50%{box-shadow:0 0 0 5px rgba(248,113,113,0),0 0 12px rgba(248,113,113,.7)}}
+.sp{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:14px;align-items:start}
+.sp-list{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto}
+.sp-t{display:flex;gap:10px;padding:11px 10px;border-radius:14px;border:1px solid transparent;cursor:pointer;align-items:flex-start;margin-bottom:4px}
+.sp-t:hover{background:rgba(255,255,255,.03)}.sp-t.on{background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.4)}
+.sp-t.aw{box-shadow:inset -3px 0 0 var(--acc)}
+.sp-t .ic{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;font-size:20px;background:#0b1322;border:1px solid var(--line);flex:none}
+.sp-t .ln{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}
+.st{display:inline-block;padding:2px 10px;border-radius:99px;font-size:11.5px;font-weight:800;border:1px solid var(--line);background:rgba(148,163,184,.14)}
+.st.new{background:rgba(251,191,36,.14);color:var(--acc);border-color:rgba(251,191,36,.4)}.st.reviewing{background:rgba(96,165,250,.14);color:var(--info);border-color:rgba(96,165,250,.4)}
+.st.waiting{background:rgba(251,146,60,.14);color:#fb923c;border-color:rgba(251,146,60,.4)}.st.answered{background:rgba(52,211,153,.14);color:var(--ok);border-color:rgba(52,211,153,.4)}.st.closed{color:var(--mut)}
+.pr1{color:#fb923c}.pr2{color:var(--bad)}
+.sp-user{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.sp-user>div{padding:9px 12px;border-radius:12px;background:#0b1322;border:1px solid var(--line)}.sp-user span{display:block;font-size:11px;color:var(--mut)}.sp-user b{font-size:13.5px;overflow-wrap:anywhere}
+.cp{cursor:pointer;border-bottom:1px dashed var(--mut)}.cp:hover{color:var(--acc)}
+.sp-msgs{max-height:480px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:6px 2px;margin-bottom:10px}
+.sm{max-width:78%;padding:9px 13px 6px;border-radius:16px;line-height:1.85;word-break:break-word}.sm p{margin:0;white-space:pre-wrap}.sm small{display:block;font-size:10.5px;opacity:.6;margin-top:2px}
+.sm.user{align-self:flex-start;background:#0b1322;border:1px solid var(--line);border-bottom-right-radius:4px}
+.sm.admin{align-self:flex-end;background:linear-gradient(180deg,#1d4ed8,#1e3a8a);color:#eff6ff;border-bottom-left-radius:4px}
+.sm.system{align-self:center;background:rgba(148,163,184,.12);font-size:12px;color:var(--mut);border-radius:99px;padding:4px 14px}
+.sm.note{align-self:center;max-width:90%;background:rgba(251,191,36,.08);border:1px dashed rgba(251,191,36,.5);color:#fde68a;font-size:12.5px}
+.sm img{display:block;max-width:100%;max-height:260px;border-radius:12px;cursor:zoom-in;margin:2px 0}
+.gal{display:flex;gap:8px;flex-wrap:wrap}.gal img{width:84px;height:84px;object-fit:cover;border-radius:12px;border:1px solid var(--line);cursor:zoom-in}
+.qr{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.qr button{padding:5px 11px;font-size:12px;border-radius:99px}
+#zoom{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.9);display:none;place-items:center;cursor:zoom-out}#zoom.on{display:grid}#zoom img{max-width:94vw;max-height:94vh;border-radius:12px}
+.newpw{padding:12px;border-radius:12px;background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.4);margin-top:8px}.newpw code{font-size:18px;font-weight:900;letter-spacing:1px;direction:ltr;display:inline-block;color:var(--ok)}
+@media(max-width:980px){.sp{grid-template-columns:1fr}.sp.det .sp-list{display:none}.sp:not(.det) #spDet{display:none}.sp-list{position:static;max-height:none}.sm{max-width:92%}}
+</style>
+</head>
+<body>
+<div id="login">
+  <div class="lg">
+    <div class="logo">🎖️</div>
+    <h1>مرکز فرماندهی</h1><div class="sub">پنل مدیریت «جنگ آخر» — جدا از بازی، متصل به سرور</div>
+    <div class="card">
+      <label class="f" style="margin-top:0">🔑 کلید ادمین</label>
+      <input id="lkey" type="password" class="ltr" autocomplete="current-password" placeholder="ADMIN_KEY">
+      <details style="margin-top:10px"><summary class="sub" style="cursor:pointer">تنظیم آدرس سرور</summary>
+        <input id="lbase" class="ltr" style="margin-top:8px" placeholder="https://your-worker.workers.dev"></details>
+      <div class="err" id="lerr"></div>
+      <button class="btn-p" id="lgo" style="width:100%;margin-top:6px;padding:13px">ورود به پنل</button>
+    </div>
+    <div class="sub" style="margin-top:14px">کلید در Cloudflare ← Worker ← Settings ← Variables and Secrets با نام <b class="ltr">ADMIN_KEY</b> ثبت می‌شود.</div>
+  </div>
+</div>
+
+<div id="app" class="hide">
+  <aside id="side"></aside>
+  <main id="main"></main>
+</div>
+<nav id="bnav" class="hide"></nav>
+<div id="modal"><div id="sheet"></div></div>
+<div id="zoom" onclick="this.classList.remove('on')"><img alt=""></div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fa = n => Number(n || 0).toLocaleString('fa-IR');
+const fdate = t => t ? new Date(t).toLocaleString('fa-IR-u-ca-persian', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+const fday = t => t ? new Date(t).toLocaleDateString('fa-IR-u-ca-persian', { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
+const ago = t => { if (!t) return 'هرگز'; const s = (Date.now() - t) / 1000; return s < 90 ? 'همین الان' : s < 3600 ? fa(Math.floor(s / 60)) + ' دقیقه پیش' : s < 86400 ? fa(Math.floor(s / 3600)) + ' ساعت پیش' : fa(Math.floor(s / 86400)) + ' روز پیش'; };
+let SUPW = 0, BASE = localStorage.getItem('adm_base') || (location.protocol.startsWith('http') ? location.origin : ''), TOKEN = sessionStorage.getItem('adm_tok') || '', CAT = null, PAGE = 'dash', ST = { users: { q: '', page: 0, sort: 'new', filter: '' }, orders: { q: '', page: 0 } };
+
+function toast(t, k = 'ok') { const d = document.createElement('div'); d.className = k; d.textContent = t; $('#toast').appendChild(d); setTimeout(() => d.remove(), 2800); }
+async function api(method, path, body) {
+  let r;
+  try { r = await fetch(BASE + '/api/admin' + path, { method, headers: { 'content-type': 'application/json', ...(TOKEN ? { authorization: 'Bearer ' + TOKEN } : {}) }, body: body ? JSON.stringify(body) : undefined }); }
+  catch { throw new Error('اتصال به سرور برقرار نشد'); }
+  let j = {}; try { j = await r.json(); } catch {}
+  if (r.status === 401 && TOKEN) { logout(true); throw new Error(j.message || 'نشست منقضی شد'); }
+  if (!r.ok) throw new Error(j.message || 'خطا (' + r.status + ')');
+  return j;
+}
+const act = async (fn, ok) => { try { const r = await fn(); if (ok) toast(ok); return r; } catch (e) { toast(e.message, 'bad'); } };
+const confirmBox = (msg, okLabel = 'تأیید') => new Promise(res => { openSheet(`<h2>${esc(msg)}</h2><div class="row" style="margin-top:14px"><button class="btn-d grow" id="cy">${okLabel}</button><button class="grow" id="cn">انصراف</button></div>`); $('#cy').onclick = () => { closeSheet(); res(true); }; $('#cn').onclick = () => { closeSheet(); res(false); }; });
+function openSheet(html) { $('#sheet').innerHTML = html; $('#modal').classList.add('on'); }
+function closeSheet() { $('#modal').classList.remove('on'); $('#sheet').innerHTML = ''; }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeSheet(); });
+
+/* ---------- ورود ---------- */
+$('#lbase').value = BASE;
+async function doLogin() {
+  const key = $('#lkey').value; if (!key) return; BASE = ($('#lbase').value.trim() || BASE).replace(/\/+$/, ''); localStorage.setItem('adm_base', BASE);
+  $('#lgo').disabled = true; $('#lerr').textContent = '';
+  try { const r = await api('POST', '/login', { key }); TOKEN = r.token; sessionStorage.setItem('adm_tok', TOKEN); $('#lkey').value = ''; start(); }
+  catch (e) { $('#lerr').textContent = '❌ ' + e.message; } finally { $('#lgo').disabled = false; }
+}
+$('#lgo').onclick = doLogin; $('#lkey').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+function logout(silent) { TOKEN = ''; sessionStorage.removeItem('adm_tok'); $('#app').classList.add('hide'); $('#bnav').classList.add('hide'); $('#login').classList.remove('hide'); if (!silent) toast('خارج شدید'); }
+
+const NAV = [['dash', '📊', 'داشبورد'], ['users', '👥', 'کاربران'], ['support', '🎧', 'پشتیبانی'], ['orders', '🧾', 'سفارش‌ها'], ['gifts', '🎁', 'کد هدیه'], ['eco', '💰', 'اقتصاد'], ['matches', '⚔️', 'بازی‌ها'], ['server', '🛠️', 'سرور'], ['log', '📜', 'گزارش']];
+function drawNav() {
+  const bd = id => id === 'support' && SUPW ? `<b class="nb">${fa(SUPW)}</b>` : '';
+  const b = NAV.map(([id, ic, t]) => `<button class="nav ${PAGE === id ? 'on' : ''}" data-p="${id}"><span class="ic">${ic}</span>${t}${bd(id)}</button>`).join('');
+  $('#side').innerHTML = `<div class="brand"><i>🎖️</i><div>مرکز فرماندهی<small>پنل ادمین جنگ آخر</small></div></div>${b}<div style="flex:1"></div><button class="nav" id="lo"><span class="ic">🚪</span>خروج</button>`;
+  $('#bnav').innerHTML = NAV.map(([id, ic, t]) => `<button class="${PAGE === id ? 'on' : ''}" data-p="${id}"><span class="ic">${ic}</span>${t}${bd(id)}</button>`).join('');
+  document.querySelectorAll('[data-p]').forEach(x => x.onclick = () => go(x.dataset.p)); $('#lo').onclick = () => logout();
+}
+async function start() {
+  $('#login').classList.add('hide'); $('#app').classList.remove('hide'); $('#bnav').classList.remove('hide');
+  try { CAT = await api('GET', '/catalog'); } catch { return; } go(PAGE); supPoll();
+}
+function go(p) { PAGE = p; drawNav(); $('#main').innerHTML = '<div class="sub" style="padding:40px;text-align:center">⏳ در حال بارگذاری…</div>'; scrollTo(0, 0); (V[p] || V.dash)().catch(e => { if (TOKEN) $('#main').innerHTML = `<div class="card"><b style="color:var(--bad)">❌ ${esc(e.message)}</b><br><button style="margin-top:10px" onclick="go(PAGE)">تلاش دوباره</button></div>`; }); }
+
+const head = (t, s, extra = '') => `<div class="top"><div><h1>${t}</h1><div class="sub">${s}</div></div><div class="sp"></div>${extra}</div>`;
+const V = {};
+const TICK = '<span class="nm-tick" role="img" aria-label="تأیید شده"></span>';
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('.nm-tick'); if (!t) return; t.classList.remove('burst'); void t.offsetWidth; t.classList.add('burst'); setTimeout(() => t.classList.remove('burst'), 850); }, true);
+const nm = (name, s) => { if (!s) return esc(name); const color = /^#[0-9a-f]{6}$/.test(s.c) ? s.c : ''; return `${s.b ? esc(s.b) + ' ' : ''}<span class="nm ${s.e ? 'nm-' + esc(s.e) : ''}" style="${color ? 'color:' + color : ''}">${esc(name)}</span>${s.v ? TICK : ''}${s.t ? `<span class="nm-title">${esc(s.t)}</span>` : ''}`; };
+const COLORS = ['', '#f87171', '#fb923c', '#fbbf24', '#34d399', '#22d3ee', '#60a5fa', '#a78bfa', '#f472b6'];
+const EFFECTS = [['', 'بدون افکت'], ['glow', '✨ درخشان'], ['rainbow', '🌈 رنگین‌کمان'], ['gold', '👑 طلایی'], ['fire', '🔥 آتشین']];
+const BADGES = ['', '👑', '⭐', '🔥', '💎', '⚡', '🏆', '🛡️', '🐺', '🦅'];
+
+/* ---------- داشبورد ---------- */
+V.dash = async () => {
+  const s = await api('GET', '/stats'), mx = Math.max(1, ...s.signups.map(x => x.n));
+  const st = [['👥', 'کل حساب‌ها', s.accounts], ['🟢', 'آنلاین الان', s.online], ['🆕', 'ثبت‌نام ۲۴ ساعت', s.new_24h], ['⚔️', 'بازی ۲۴ ساعت', s.matches_24h], ['🎮', 'کل بازی‌ها', s.matches], ['🪙', 'سکه در گردش', s.coins_total], ['🎁', 'کد فعال', s.gift_active], ['🎟️', 'کدهای استفاده‌شده', s.gift_redeemed], ['⛔', 'مسدود', s.banned]];
+  $('#main').innerHTML = head('داشبورد', 'نمای کلی سرور بازی', `<button onclick="go('dash')">🔄 تازه‌سازی</button>`) +
+    (s.settings.maintenance ? `<div class="card" style="border-color:var(--bad)"><b style="color:var(--bad)">🛠️ سرور در حالت تعمیر است</b> — ورود و مچ‌میکینگ بسته است. <button class="btn-s" onclick="go('server')">مدیریت</button></div>` : '') +
+    `<div class="grid g4">${st.map(([i, t, v]) => `<div class="stat"><em>${i}</em><span>${t}</span><b>${fa(v)}</b></div>`).join('')}</div>
+    <div class="grid g2" style="margin-top:14px"><div class="card"><h2>📈 ثبت‌نام ۱۴ روز اخیر</h2>${s.signups.length ? `<div class="bars">${s.signups.map(x => `<div title="${x.d}"><span>${fa(x.n)}</span><i style="height:${Math.max(4, x.n / mx * 70)}px"></i></div>`).join('')}</div>` : '<div class="sub">داده‌ای نیست</div>'}</div>
+    <div class="card"><h2>🏆 برترین بازیکنان</h2><div class="list">${s.top.map((u, i) => `<div class="it"><div class="av">${['🥇', '🥈', '🥉', '4', '5'][i]}</div><div class="grow"><b>${esc(u.display_name)}</b><span class="sub">${fa(u.wins)} برد از ${fa(u.games)} بازی</span></div><span class="chip acc">🪙 ${fa(u.coins)}</span></div>`).join('') || '<div class="sub">هنوز بازیکنی نیست</div>'}</div></div></div>
+    <div class="card"><h2>💸 جریان سکه (۲۴ ساعت)</h2><div class="row"><span class="chip ok">ورودی ${fa(s.coins_in_24h)}</span><span class="chip bad">خروجی ${fa(s.coins_out_24h)}</span></div></div>`;
+};
+
+/* ---------- کاربران ---------- */
+V.users = async () => {
+  const u = ST.users;
+  $('#main').innerHTML = head('کاربران', 'جستجو و مدیریت حساب‌ها') + `<div class="card"><div class="row"><input class="grow" id="uq" placeholder="🔍 نام نمایشی، نام کاربری یا شناسه" value="${esc(u.q)}"><select id="us" style="width:auto"><option value="new">جدیدترین</option><option value="wins">بیشترین برد</option><option value="coins">بیشترین سکه</option><option value="seen">آخرین حضور</option></select></div>
+    <div class="tabs" style="margin:10px 0 0">${[['', 'همه'], ['online', '🟢 آنلاین'], ['verified', '✔️ تیک‌دار'], ['muted', '🔇 سکوت'], ['banned', '⛔ مسدود']].map(([f, t]) => `<button class="${u.filter === f ? 'on' : ''}" data-f="${f}">${t}</button>`).join('')}</div></div><div id="ul"></div>`;
+  $('#us').value = u.sort; let tm; $('#uq').oninput = e => { u.q = e.target.value; u.page = 0; clearTimeout(tm); tm = setTimeout(load, 350); };
+  $('#us').onchange = e => { u.sort = e.target.value; u.page = 0; load(); }; document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { u.filter = b.dataset.f; V.users(); });
+  async function load() {
+    const r = await api('GET', `/users?q=${encodeURIComponent(u.q)}&page=${u.page}&sort=${u.sort}&filter=${u.filter}`), pages = Math.ceil(r.total / r.per);
+    $('#ul').innerHTML = `<div class="sub" style="margin:0 4px 8px">${fa(r.total)} حساب</div><div class="card"><div class="list">${r.users.map(x => `<div class="it" style="cursor:pointer" data-u="${x.uid}"><div class="av">${esc([...x.display_name][0] || '?')}</div><div class="grow"><b>${nm(x.display_name, x.style)}</b> ${x.banned ? '<span class="chip bad">مسدود</span>' : ''}<span class="sub ltr" style="direction:ltr;text-align:right">@${esc(x.username)} · ${x.uid}</span></div><div style="text-align:left"><span class="chip acc">🪙 ${fa(x.coins)}</span><span class="sub"><span class="dot ${x.online ? 'on' : ''}"></span> ${x.online ? 'آنلاین' : ago(x.last_seen)}</span></div></div>`).join('') || '<div class="sub" style="padding:14px">کاربری پیدا نشد</div>'}</div></div>
+      ${pages > 1 ? `<div class="row" style="justify-content:center"><button ${u.page ? '' : 'disabled'} id="pp">قبلی</button><span class="sub">صفحه ${fa(u.page + 1)} از ${fa(pages)}</span><button ${u.page + 1 < pages ? '' : 'disabled'} id="pn">بعدی</button></div>` : ''}`;
+    document.querySelectorAll('[data-u]').forEach(x => x.onclick = () => userSheet(x.dataset.u)); if ($('#pp')) { $('#pp').onclick = () => { u.page--; load(); }; $('#pn').onclick = () => { u.page++; load(); }; }
+  }
+  await load();
+};
+const opts = (arr, f) => arr.map(f).join('');
+async function userSheet(uid) {
+  const r = await act(() => api('GET', '/users/' + uid)); if (!r) return; const u = r.user, f = r.flags, st = { c: '', e: '', v: 0, t: '', b: '', ...(f.style || {}) };
+  const refresh = () => userSheet(uid), call = (p, b, msg) => act(() => api('POST', `/users/${uid}/${p}`, b), msg).then(x => { if (x) { refresh(); if (PAGE === 'users') V.users(); } });
+  openSheet(`<div class="sh-h"><div class="av">${esc([...u.display_name][0] || '?')}</div><h2>${nm(u.display_name, f.style)}<span class="sub ltr" style="display:block;direction:ltr;text-align:right">@${esc(u.username)} · ${u.uid}</span></h2><button onclick="closeSheet()">✕</button></div>
+  <div class="row" style="margin-bottom:10px">${u.banned ? '<span class="chip bad">⛔ مسدود</span>' : '<span class="chip ok">فعال</span>'}<span class="chip acc">🪙 ${fa(u.coins)}</span><span class="chip">${u.online ? '🟢 آنلاین' : '⚪ ' + ago(u.last_seen)}</span>${r.alliance ? `<span class="chip vio">🏛️ ${esc(r.alliance.name)}</span>` : ''}</div>
+  <div class="kv"><span>عضویت</span><b>${fdate(u.created_at)}</b><span>بازی / برد / باخت</span><b>${fa(u.games)} / ${fa(u.wins)} / ${fa(u.losses)}</b><span>دوئل (برد/باخت)</span><b>${fa(u.duel_wins)} / ${fa(u.duel_losses)}</b><span>تیمی (برد/باخت)</span><b>${fa(u.team_wins)} / ${fa(u.team_losses)}</b></div>
+  <div class="card" style="margin-top:14px"><h2>🎨 ظاهر اسم در بازی</h2><div class="preview" id="pv"></div>
+    <label class="f">رنگ اسم</label><div class="row">${COLORS.map(c => `<button class="sw" data-c="${c}" style="background:${c || '#e8eef9'}" title="${c || 'پیش‌فرض'}"></button>`).join('')}<input type="color" id="cc" style="width:52px;height:36px;padding:2px" value="${st.c || '#ffffff'}" title="رنگ دلخواه"></div>
+    <label class="f">افکت (رنگین‌کمان، طلایی و آتشین جای رنگ را می‌گیرند)</label><select id="fx">${EFFECTS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>
+    <div class="row" style="margin-top:12px"><button class="switch ${st.v ? 'on' : ''}" id="vf"></button><b>تیک آبی ${TICK}</b></div>
+    <label class="f">لقب کنار اسم</label><input id="tt" maxlength="18" value="${esc(st.t)}" placeholder="مثلاً فرمانده برتر">
+    <label class="f">نشان قبل از اسم</label><div class="row">${BADGES.map(b => `<button class="btn-s" data-b="${b}">${b || 'هیچ'}</button>`).join('')}</div>
+    <div class="row" style="margin-top:12px"><button class="btn-p grow" id="ssave">💾 ذخیره ظاهر</button><button id="sclr">حذف همه</button></div></div>
+  <div class="card"><h2>🔇 سکوت چت</h2><div class="sub" style="margin-bottom:8px">${f.muted_until ? 'ساکت تا ' + fdate(f.muted_until) : 'چت این بازیکن باز است'}</div><div class="row">${[[1, '۱ ساعت'], [24, '۱ روز'], [168, '۷ روز'], [720, '۳۰ روز']].map(([h, t]) => `<button class="btn-s" data-mu="${h}">${t}</button>`).join('')}${f.muted_until ? '<button class="btn-s btn-g" data-mu="0">رفع سکوت</button>' : ''}</div></div>
+  <div class="card"><h2>📩 پیام خصوصی به بازیکن</h2><div class="sub" style="margin-bottom:6px">${f.message ? '⏳ پیام قبلی هنوز دیده نشده است' : 'در بازی به صورت پنجره نمایش داده می‌شود'}</div><textarea id="msg" rows="2" maxlength="300">${esc(f.message)}</textarea><button class="btn-g" id="msend" style="margin-top:8px">ارسال</button></div>
+  <div class="card"><h2>📝 یادداشت ادمین</h2><textarea id="nt" rows="2" maxlength="300" placeholder="فقط در پنل دیده می‌شود">${esc(f.note)}</textarea><button id="nsave" style="margin-top:8px">ذخیره یادداشت</button></div>
+  <div class="card"><h2>🪙 تغییر سکه</h2><div class="row"><input class="grow ltr" id="cd" type="number" placeholder="مثلاً 500 یا -200"><input class="grow" id="cn" placeholder="توضیح (اختیاری)"></div>
+    <div class="row" style="margin-top:8px">${[100, 1000, 10000, 100000].map(v => `<button class="btn-s" data-q="${v}">+${fa(v)}</button>`).join('')}<button class="btn-p grow" id="cgo">اعمال</button></div></div>
+  <div class="card"><h2>🎖️ آیتم‌ها (${fa(r.owned.length)})</h2><div class="row" style="margin-bottom:8px">${r.owned.map(o => `<span class="chip vio">${esc(o.name)} <button data-rm="${esc(o.id)}" title="حذف">✕</button></span>`).join('') || '<span class="sub">آیتمی ندارد</span>'}</div>
+    <div class="row"><select id="ik" style="width:auto"><option value="country">کشور</option><option value="unit">یگان</option><option value="model">مدل ویژه</option></select><span id="iv" class="grow"></span><button class="btn-g" id="iadd">+ افزودن</button></div></div>
+  <div class="card"><h2>⚙️ عملیات</h2><div class="row">${u.banned ? '<button class="btn-g" id="bn">✅ رفع مسدودی</button>' : '<button class="btn-d" id="bn">⛔ مسدود کردن</button>'}<button id="rn">✏️ تغییر نام</button><button id="pw">🔑 رمز جدید</button><button id="lg">📴 خروج از دستگاه‌ها</button><button id="rs">♻️ صفر کردن آمار</button></div></div>
+  <div class="card"><h2>🧾 آخرین تراکنش‌ها</h2><div class="list scroll">${r.transactions.map(t => `<div class="it"><div class="grow"><b>${esc(t.title || t.kind)}</b><span class="sub">${fdate(t.created_at)}</span></div><span class="chip ${t.amount > 0 ? 'ok' : 'bad'}">${t.amount > 0 ? '+' : ''}${fa(t.amount)}</span></div>`).join('') || '<div class="sub">—</div>'}</div></div>
+  <div class="card"><h2>⚔️ آخرین بازی‌ها</h2><div class="list">${r.matches.map(m => `<div class="it"><div class="grow"><b>${m.mode === 'team' ? 'تیمی' : 'دوئل'} ${esc(m.country || '')}</b><span class="sub">${fdate(m.finished_at)}</span></div><span class="chip ${m.result === 'win' ? 'ok' : m.result === 'loss' ? 'bad' : ''}">${m.result === 'win' ? 'برد' : m.result === 'loss' ? 'باخت' : esc(m.result || '—')}</span></div>`).join('') || '<div class="sub">—</div>'}</div>
+    ${r.gifts.length ? `<div class="sub" style="margin-top:8px">🎁 کدهای استفاده‌شده: ${r.gifts.map(g => `<span class="chip">${esc(g.code)}</span>`).join(' ')}</div>` : ''}</div>`);
+  const pick = () => { const k = $('#ik').value; $('#iv').innerHTML = k === 'model' ? '<input id="ival" class="ltr" placeholder="شناسه مدل مثلاً golden_tank">' : `<select id="ival">${k === 'country' ? opts(CAT.countries, c => `<option value="${c.id}">${c.flag} ${esc(c.name)} (${c.id})</option>`) : opts(CAT.units, c => `<option value="${c.id}">${c.icon} ${esc(c.name)}</option>`)}</select>`; };
+  pick(); $('#ik').onchange = pick;
+  const paint = () => { $('#pv').innerHTML = nm(u.display_name, st); document.querySelectorAll('[data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === st.c)); document.querySelectorAll('[data-b]').forEach(b => b.classList.toggle('btn-p', b.dataset.b === st.b)); };
+  $('#fx').value = st.e; paint();
+  document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { st.c = b.dataset.c; paint(); });
+  $('#cc').oninput = e => { st.c = e.target.value; paint(); };
+  $('#fx').onchange = e => { st.e = e.target.value; paint(); };
+  $('#vf').onclick = () => { st.v = st.v ? 0 : 1; $('#vf').classList.toggle('on', !!st.v); paint(); };
+  $('#tt').oninput = e => { st.t = e.target.value.trim(); paint(); };
+  document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { st.b = b.dataset.b; paint(); });
+  $('#ssave').onclick = () => call('style', { color: st.c, effect: st.e, verified: !!st.v, title: st.t, badge: st.b }, 'ظاهر ذخیره شد');
+  $('#sclr').onclick = () => call('style', {}, 'ظاهر به حالت عادی برگشت');
+  document.querySelectorAll('[data-mu]').forEach(b => b.onclick = () => call('mute', { hours: +b.dataset.mu }, +b.dataset.mu ? 'بازیکن ساکت شد' : 'سکوت برداشته شد'));
+  $('#msend').onclick = () => { const t = $('#msg').value.trim(); call('message', { text: t }, t ? 'پیام ارسال شد' : 'پیام لغو شد'); };
+  $('#nsave').onclick = () => call('note', { text: $('#nt').value }, 'ذخیره شد');
+  document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { $('#cd').value = b.dataset.q; });
+  $('#cgo').onclick = () => { const d = parseInt($('#cd').value, 10); if (!d) return toast('مقدار را وارد کنید', 'bad'); call('coins', { delta: d, note: $('#cn').value }, 'سکه تغییر کرد'); };
+  $('#iadd').onclick = () => { const v = $('#ival').value.trim(); if (v) call('items', { add: [{ kind: $('#ik').value, id: v }] }, 'آیتم اضافه شد'); };
+  document.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { const [k, ...i] = b.dataset.rm.split(':'); if (await confirmBox('این آیتم از بازیکن گرفته شود؟', 'حذف')) call('items', { remove: [{ kind: k, id: i.join(':') }] }, 'حذف شد'); else refresh(); });
+  $('#bn').onclick = async () => { if (u.banned) return call('ban', { banned: false }, 'رفع مسدودی شد'); if (await confirmBox('این حساب مسدود شود؟', 'مسدود')) call('ban', { banned: true }, 'مسدود شد'); else refresh(); };
+  $('#rn').onclick = () => { const n = prompt('نام نمایشی جدید (۳ تا ۱۶ حرف):', u.display_name); if (n) call('rename', { display_name: n }, 'نام تغییر کرد'); };
+  $('#pw').onclick = () => { const n = prompt('رمز جدید (حداقل ۶ کاراکتر):'); if (n) call('password', { password: n }, 'رمز تغییر کرد'); };
+  $('#lg').onclick = () => call('logout', {}, 'نشست‌ها بسته شد');
+  $('#rs').onclick = async () => { if (await confirmBox('آمار برد و باخت صفر شود؟', 'صفر کن')) call('reset_stats', {}, 'آمار صفر شد'); else refresh(); };
+}
+
+/* ---------- کد هدیه ---------- */
+let GR = [];
+/* ---------- سفارش‌های خرید سکه (مایکت) ---------- */
+V.orders = async () => {
+  const o = ST.orders;
+  $('#main').innerHTML = head('سفارش‌ها', 'خریدهای سکه از مایکت؛ جستجو با کد سفارش، نام کاربری، شناسهٔ عددی یا شناسهٔ پرداخت') + `<div class="card"><div class="row"><input class="grow" id="oq" placeholder="🔍 کد سفارش (MK-…)، نام کاربری، UID یا شناسهٔ پرداخت" value="${esc(o.q)}"></div></div><div id="ol"></div>`;
+  let tm; $('#oq').oninput = e => { o.q = e.target.value.trim(); o.page = 0; clearTimeout(tm); tm = setTimeout(load, 350); };
+  async function load() {
+    const r = await api('GET', `/orders?q=${encodeURIComponent(o.q)}&page=${o.page}`);
+    $('#ol').innerHTML = `<div class="sub" style="margin:0 4px 8px">${fa(r.total)} سفارش${o.q ? '' : ` · کل فروش: ${fa(r.stats.coins)} سکه در ${fa(r.stats.orders)} سفارش`}</div>
+    <div class="card">${r.items.length ? `<div class="list">${r.items.map(x => `<div class="it" style="cursor:pointer" data-o="${x.id}"><div class="av">🧾</div><div class="grow"><b class="ltr" style="direction:ltr;unicode-bidi:isolate">${esc(x.order_code)}</b> <span class="chip ${x.status === 'credited' ? 'ok' : 'bad'}">${x.status === 'credited' ? 'واریز شد' : esc(x.status)}</span><span class="sub">${esc(x.display_name)} · @${esc(x.username)} · UID ${x.uid}</span><span class="sub">${esc(x.sku)} · ${fdate(x.created_at)}</span></div><div style="text-align:left"><b>🪙 ${fa(x.coins)}</b>${x.price_toman != null ? `<div class="sub">${fa(x.price_toman)} تومان</div>` : ''}</div></div>`).join('')}</div>` : '<div class="sub" style="padding:18px;text-align:center">سفارشی پیدا نشد.</div>'}</div>
+    ${r.pages > 1 ? `<div class="row" style="justify-content:center"><button ${o.page ? '' : 'disabled'} id="op">قبلی</button><span class="sub">صفحه ${fa(o.page + 1)} از ${fa(r.pages)}</span><button ${o.page + 1 < r.pages ? '' : 'disabled'} id="on">بعدی</button></div>` : ''}`;
+    document.querySelectorAll('[data-o]').forEach(x => x.onclick = () => orderSheet(x.dataset.o));
+    if ($('#op')) { $('#op').onclick = () => { o.page--; load(); }; $('#on').onclick = () => { o.page++; load(); }; }
+  }
+  await load();
+};
+async function orderSheet(id) {
+  const r = await act(() => api('GET', '/orders/' + id)); if (!r) return; const v = r.invoice, a = r.account;
+  openSheet(`<div class="sh-h"><div class="av">🧾</div><h2><span class="ltr" style="direction:ltr;unicode-bidi:isolate;display:block;text-align:right">${esc(v.order_code)}</span><span class="sub">فاکتور خرید ${esc(v.provider_name)}</span></h2><button onclick="closeSheet()">✕</button></div>
+  <div class="row" style="margin-bottom:10px"><span class="chip ${v.status === 'credited' ? 'ok' : 'bad'}">${v.status === 'credited' ? '✓ واریز شد' : esc(v.status)}</span><span class="chip acc">🪙 ${fa(v.coins)}</span>${v.price_toman != null ? `<span class="chip">${fa(v.price_toman)} تومان</span>` : ''}</div>
+  <div class="kv"><span>محصول</span><b>${esc(v.title)} · ${esc(v.sku)}</b><span>سکهٔ بسته / هدیه</span><b>${fa(v.base)} / ${fa(v.bonus)}</b><span>جمع واریزی</span><b>${fa(v.coins)}</b><span>تاریخ</span><b>${fdate(v.created_at)}</b><span>موجودی بعد از خرید</span><b>${v.balance_after != null ? fa(v.balance_after) : '—'}</b><span>توکن خرید (مایکت)</span><b class="ltr" style="direction:ltr;word-break:break-all;text-align:right">${esc(v.token)}</b></div>
+  <div class="card" style="margin-top:14px"><h2>👤 حساب خریدار</h2><div class="kv"><span>نام نمایشی</span><b>${esc(a.display_name)}</b><span>نام کاربری</span><b class="ltr" style="direction:ltr;text-align:right">@${esc(a.username)}</b><span>شناسهٔ عددی</span><b>${a.uid}</b><span>موجودی فعلی</span><b>${fa(a.coins)}</b><span>وضعیت</span><b>${a.banned ? '⛔ مسدود' : 'فعال'}</b></div>
+  <div class="row" style="margin-top:10px"><button class="grow" id="oAcc">👥 باز کردن حساب کاربر</button><button class="grow" id="oCopy">📋 کپی کد سفارش</button></div></div>
+  ${r.others.length ? `<div class="card" style="margin-top:12px"><h2>سایر خریدهای این حساب</h2><div class="list">${r.others.map(x => `<div class="it"><div class="grow"><b class="ltr" style="direction:ltr;unicode-bidi:isolate">${esc(x.order_code || '—')}</b><span class="sub">${esc(x.sku)} · ${fdate(x.created_at)}</span></div><b>🪙 ${fa(x.coins)}</b></div>`).join('')}</div></div>` : ''}`);
+  $('#oCopy').onclick = () => { (navigator.clipboard ? navigator.clipboard.writeText(v.order_code) : Promise.reject()).then(() => toast('کد سفارش کپی شد')).catch(() => toast(v.order_code)); };
+  $('#oAcc').onclick = () => userSheet(a.uid);
+}
+V.gifts = async () => {
+  const r = await api('GET', '/gifts'); GR = [];
+  $('#main').innerHTML = head('کدهای هدیه', 'کدها فقط روی سرور ذخیره می‌شوند؛ هر حساب هر کد را یک‌بار می‌تواند استفاده کند') +
+  `<div class="card"><h2>➕ ساخت کد جدید</h2>
+    <div class="grid g2"><div><label class="f">کد (خالی = ساخت خودکار)</label><div class="row"><input class="grow ltr" id="gc" maxlength="32" placeholder="مثلاً EID1405" style="text-transform:uppercase"><button id="gr" title="کد تصادفی">🎲</button></div></div>
+      <div><label class="f">🪙 مقدار سکه (۰ = بدون سکه)</label><input class="ltr" id="gcoin" type="number" min="0" value="1000"></div>
+      <div><label class="f">👥 حداکثر تعداد استفاده (۰ = نامحدود)</label><input class="ltr" id="gmax" type="number" min="0" value="0"><div class="row" style="margin-top:6px">${[1, 10, 50, 100, 1000].map(v => `<button class="btn-s" data-m="${v}">${fa(v)} نفر</button>`).join('')}</div></div>
+      <div><label class="f">⏰ انقضا</label><select id="gexp"><option value="0">بدون انقضا</option><option value="1">۱ ساعت</option><option value="24">۱ روز</option><option value="168">۷ روز</option><option value="720">۳۰ روز</option></select></div></div>
+    <label class="f">🎖️ جایزه‌های ویژه (اختیاری)</label>
+    <div class="row"><select id="gk" style="width:auto"><option value="country">🌍 کشور</option><option value="unit">🚀 یگان ویژه</option><option value="model">🧊 مدل سه‌بعدی ویژه</option></select><span id="gv" class="grow"></span><button class="btn-g" id="gadd">+ افزودن جایزه</button></div>
+    <div class="row" id="gchips" style="margin-top:8px"></div>
+    <label class="f">یادداشت داخلی</label><input id="gnote" maxlength="100" placeholder="مثلاً کمپین عید">
+    <button class="btn-p" id="gmk" style="width:100%;margin-top:14px;padding:13px">🎁 ساخت کد هدیه</button></div>
+  <h2 style="margin:18px 4px 10px">📋 کدها (${fa(r.codes.length)})</h2>
+  ${r.codes.map(g => { const left = g.max_uses ? g.max_uses - g.used : null, st = !g.active ? ['bad', 'غیرفعال'] : (g.expires_at && g.expires_at < Date.now()) ? ['bad', 'منقضی'] : (g.max_uses && g.used >= g.max_uses) ? ['bad', 'تمام شده'] : ['ok', 'فعال'];
+    return `<div class="card"><div class="row"><b class="ltr" style="font-size:17px;letter-spacing:1px">${esc(g.code)}</b><span class="chip ${st[0]}">${st[1]}</span><div class="grow"></div><button class="btn-s" data-cp="${esc(g.code)}">📋</button></div>
+    <div style="margin:6px 0 8px">${esc(g.rewards_text)}</div>
+    <div class="row sub"><span>👥 ${fa(g.used)} ${g.max_uses ? 'از ' + fa(g.max_uses) : '(نامحدود)'}</span>${left !== null ? `<span>· ${fa(left)} مانده</span>` : ''}<span>· ${g.expires_at ? 'انقضا ' + fdate(g.expires_at) : 'بدون انقضا'}</span>${g.note ? `<span>· 📝 ${esc(g.note)}</span>` : ''}</div>
+    ${g.max_uses ? `<div class="bar" style="margin:8px 0"><i style="width:${Math.min(100, g.used / g.max_uses * 100)}%"></i></div>` : ''}
+    <div class="row" style="margin-top:8px"><button class="btn-s" data-tg="${esc(g.code)}" data-on="${g.active ? 1 : 0}">${g.active ? '⏸️ غیرفعال' : '▶️ فعال'}</button><button class="btn-s" data-ed="${esc(g.code)}">✏️ ویرایش</button><button class="btn-s" data-rd="${esc(g.code)}">👁️ استفاده‌کنندگان</button><button class="btn-s btn-d" data-dl="${esc(g.code)}">🗑️ حذف</button></div></div>`; }).join('') || '<div class="card sub">هنوز کدی نساخته‌اید</div>'}`;
+  const pick = () => { const k = $('#gk').value; $('#gv').innerHTML = k === 'model' ? '<input id="gval" class="ltr" placeholder="شناسه مدل مثلاً golden_tank">' : `<select id="gval">${k === 'country' ? opts(CAT.countries, c => `<option value="${c.id}">${c.flag} ${esc(c.name)} — ${fa(c.price)} سکه</option>`) : opts(CAT.units, c => `<option value="${c.id}">${c.icon} ${esc(c.name)}</option>`)}</select>`; };
+  const chips = () => { $('#gchips').innerHTML = GR.map((x, i) => `<span class="chip vio">${x.kind === 'country' ? '🌍' : x.kind === 'unit' ? '🚀' : '🧊'} ${esc(rname(x))} <button data-x="${i}">✕</button></span>`).join(''); document.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { GR.splice(+b.dataset.x, 1); chips(); }); };
+  pick(); $('#gk').onchange = pick;
+  $('#gadd').onclick = () => { const v = $('#gval').value.trim(), k = $('#gk').value; if (!v) return; if (GR.some(x => x.kind === k && x.id === v)) return toast('تکراری است', 'bad'); GR.push({ kind: k, id: v }); chips(); };
+  $('#gr').onclick = () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; $('#gc').value = [...crypto.getRandomValues(new Uint8Array(8))].map(x => a[x % a.length]).join(''); };
+  document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { $('#gmax').value = b.dataset.m; });
+  $('#gmk').onclick = async () => {
+    const h = +$('#gexp').value, body = { code: $('#gc').value, coins: +$('#gcoin').value || 0, max_uses: +$('#gmax').value || 0, expires_at: h ? Date.now() + h * 3600_000 : 0, rewards: GR, note: $('#gnote').value };
+    const x = await act(() => api('POST', '/gifts', body), 'کد ساخته شد 🎉'); if (x) { try { await navigator.clipboard.writeText(x.code); toast('کد کپی شد: ' + x.code); } catch {} V.gifts(); }
+  };
+  document.querySelectorAll('[data-cp]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.cp); toast('کپی شد'); } catch { toast(b.dataset.cp); } });
+  document.querySelectorAll('[data-tg]').forEach(b => b.onclick = async () => { if (await act(() => api('PUT', '/gifts/' + encodeURIComponent(b.dataset.tg), { active: b.dataset.on !== '1' }), 'انجام شد')) V.gifts(); });
+  document.querySelectorAll('[data-dl]').forEach(b => b.onclick = async () => { if (await confirmBox('کد ' + b.dataset.dl + ' و سابقهٔ استفاده‌هایش حذف شود؟', 'حذف')) { await act(() => api('DELETE', '/gifts/' + encodeURIComponent(b.dataset.dl)), 'حذف شد'); V.gifts(); } });
+  document.querySelectorAll('[data-rd]').forEach(b => b.onclick = async () => { const x = await act(() => api('GET', `/gifts/${encodeURIComponent(b.dataset.rd)}/redemptions`)); if (x) openSheet(`<div class="sh-h"><h2>👁️ استفاده‌کنندگان ${esc(b.dataset.rd)}</h2><button onclick="closeSheet()">✕</button></div><div class="list">${x.redemptions.map(r => `<div class="it" style="cursor:pointer" data-uu="${r.uid}"><div class="grow"><b>${esc(r.display_name)}</b><span class="sub">${fdate(r.at)}</span></div><span class="sub">${r.uid}</span></div>`).join('') || '<div class="sub">هنوز کسی استفاده نکرده</div>'}</div>`); document.querySelectorAll('[data-uu]').forEach(y => y.onclick = () => userSheet(y.dataset.uu)); });
+  document.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { const g = r.codes.find(c => c.code === b.dataset.ed);
+    openSheet(`<div class="sh-h"><h2>✏️ ویرایش ${esc(g.code)}</h2><button onclick="closeSheet()">✕</button></div><label class="f">🪙 سکه</label><input class="ltr" id="ec" type="number" min="0" value="${g.coins}"><label class="f">👥 حداکثر استفاده (۰ = نامحدود)</label><input class="ltr" id="em" type="number" min="0" value="${g.max_uses}">
+      <label class="f">⏰ انقضا از «اکنون» (ساعت؛ ۰ = بدون انقضا؛ خالی = بدون تغییر)</label><input class="ltr" id="ee" type="number" min="0" placeholder="${g.expires_at ? 'فعلی: ' + fdate(g.expires_at) : 'بدون انقضا'}">
+      <label class="f">📝 یادداشت</label><input id="en" value="${esc(g.note)}"><button class="btn-p" id="es" style="width:100%;margin-top:14px;padding:12px">ذخیره</button><div class="sub" style="margin-top:8px">برای تغییر جایزه‌های آیتمی، کد جدید بسازید.</div>`);
+    $('#es').onclick = async () => { const body = { coins: +$('#ec').value || 0, max_uses: +$('#em').value || 0, note: $('#en').value }; if ($('#ee').value !== '') { const h = +$('#ee').value; body.expires_at = h ? Date.now() + h * 3600_000 : 0; } if (await act(() => api('PUT', '/gifts/' + encodeURIComponent(g.code), body), 'ذخیره شد')) { closeSheet(); V.gifts(); } }; });
+};
+const rname = x => x.kind === 'country' ? (CAT.countries.find(c => c.id === x.id) || { name: x.id }).name : x.kind === 'unit' ? (CAT.units.find(c => c.id === x.id) || { name: x.id }).name : x.id;
+
+/* ---------- اقتصاد ---------- */
+V.eco = async () => {
+  $('#main').innerHTML = head('اقتصاد و فروشگاه', 'ویرایش قیمت‌ها و مدیریت کاتالوگ زندهٔ سرور') +
+  `<div class="card"><h2>🎉 هدیهٔ سکه به همهٔ بازیکنان</h2><div class="sub" style="margin-bottom:8px">به همهٔ حساب‌های غیرمسدود اضافه می‌شود و در تراکنش‌ها ثبت می‌گردد.</div><div class="row"><input class="grow ltr" id="ba" type="number" min="1" placeholder="مقدار برای هر نفر"><input class="grow" id="bn" placeholder="عنوان (مثلاً عیدی)"><button class="btn-p" id="bg">ارسال به همه</button></div></div>
+  <div class="card"><div class="row"><div class="grow"><h2>🚀 یگان‌های فروشگاه</h2><div class="sub">قیمت و مشخصات یگان‌های ویژه</div></div><button class="btn-p" id="newUnit">＋ یگان جدید</button></div><div class="list">${CAT.units.map(u => `<div class="it"><div class="av">${esc(u.icon||'⭐')}</div><div class="grow"><b>${esc(u.name)}</b><span class="sub">${u.only ? 'ویژهٔ '+esc(u.only) : 'همهٔ کشورها'} · ${u.active===false?'غیرفعال':'فعال'}</span></div><span class="chip acc">🪙 ${fa(u.price)}</span><button class="btn-s" data-edit-unit="${esc(u.id)}">ویرایش</button><button class="btn-s btn-d" data-del-unit="${esc(u.id)}">حذف</button></div>`).join('')}</div></div>
+  <div class="card"><div class="row"><div class="grow"><h2>🛒 بسته‌های سکه</h2><div class="sub">شناسه SKU باید دقیقاً با «شناسه محصول» در پنل مایکت یکی باشد (مثل 500COIN). بسته‌های غیرفعال به بازیکنان نشان داده نمی‌شوند.</div></div><button class="btn-p" id="newPack">＋ بسته جدید</button></div><div class="list">${[...CAT.packs].sort((x,y)=>(y.active!==false)-(x.active!==false)||x.coins-y.coins).map(p => `<div class="it" style="${p.active===false?'opacity:.55':''}"><div class="grow"><b>${fa(p.coins)} سکه ${p.bonus?'+ '+fa(p.bonus)+' هدیه':''}</b><span class="sub ltr">${esc(p.sku)} · ${/^\d+COIN$/.test(p.sku)?'✅ مایکت':'⚠️ شناسهٔ قدیمی'} · ${p.active===false?'غیرفعال':'فعال'}</span></div><span class="chip">${fa(p.priceToman)} تومان</span><button class="btn-s" data-toggle-pack="${esc(p.sku)}">${p.active===false?'فعال‌سازی':'غیرفعال'}</button><button class="btn-s" data-edit-pack="${esc(p.sku)}">ویرایش</button><button class="btn-s btn-d" data-del-pack="${esc(p.sku)}">حذف</button></div>`).join('')}</div></div>
+  <div class="card"><h2>🌍 قیمت کشورها (${fa(CAT.countries.length)})</h2><div class="sub" style="margin-bottom:8px">کشورهای اصلی قابل حذف نیستند؛ تغییر قیمت از همین لحظه در خریدهای جدید اعمال می‌شود.</div><input id="cq" placeholder="🔍 جستجوی کشور" style="margin-bottom:8px"><div class="list scroll" id="cl"></div></div>
+  <div class="card"><h2>⚙️ اقتصاد پایه</h2><div class="grid g2"><label>سکه شروع<input id="startCoins" type="number" min="0" value="${CAT.cfg.start_coins||500}"></label><label>هزینه ساخت اتحاد<input id="allianceCost" type="number" min="0" value="${CAT.cfg.alliance_cost||1000}"></label><label>جایزه دوئل<input id="duelReward" type="number" min="0" value="${CAT.cfg.reward?.duel||100}"></label><label>جایزه تیمی<input id="teamReward" type="number" min="0" value="${CAT.cfg.reward?.team||300}"></label></div><button class="btn-p" id="saveCfg" style="margin-top:12px">ذخیره تنظیمات اقتصاد</button></div>`;
+  const draw = () => { const q=$('#cq').value.trim().toLowerCase(); $('#cl').innerHTML=CAT.countries.filter(c=>!q||c.name.toLowerCase().includes(q)||c.id.toLowerCase().includes(q)).map(c=>`<div class="it"><div class="av">${esc(c.flag||'🏳️')}</div><div class="grow"><b>${esc(c.name)}</b><span class="sub ltr">${esc(c.id)} · قدرت ${fa(c.power)}</span></div><span class="chip ${c.free?'ok':'acc'}">${c.free?'رایگان':'🪙 '+fa(c.price)}</span><button class="btn-s" data-edit-country="${esc(c.id)}">ویرایش قیمت</button></div>`).join(''); };
+  draw(); $('#cq').oninput=draw;
+  $('#bg').onclick=async()=>{const a=+$('#ba').value;if(!(a>0))return toast('مقدار را وارد کنید','bad');if(await confirmBox(`${fa(a)} سکه به همهٔ بازیکنان داده شود؟`,'ارسال')){const r=await act(()=>api('POST','/bulk/coins',{amount:a,note:$('#bn').value||'هدیهٔ مدیریت'}));if(r)toast(`برای ${fa(r.accounts)} حساب ثبت شد`);}};
+  $('#cl').onclick=async e=>{const b=e.target.closest('[data-edit-country]');if(!b)return;const c=CAT.countries.find(x=>x.id===b.dataset.editCountry);const price=prompt(`قیمت کشور ${c.name} (سکه)`,c.price);if(price===null)return;const free=confirm('این کشور رایگان باشد؟');if(await act(()=>api('PUT','/catalog/country/'+c.id,{price:Number(price),free}), 'قیمت کشور ذخیره شد')){CAT=await api('GET','/catalog');V.eco();}};
+  $('#main').onclick=async e=>{
+    let b=e.target.closest('[data-edit-unit]'); if(b){const u=CAT.units.find(x=>x.id===b.dataset.editUnit);const price=prompt('قیمت یگان',u.price);if(price===null)return;const name=prompt('نام یگان',u.name);if(name===null)return;const icon=prompt('آیکون',u.icon||'⭐');if(await act(()=>api('PUT','/catalog/unit/'+u.id,{price:Number(price),name,icon}), 'یگان ذخیره شد')){CAT=await api('GET','/catalog');V.eco();}return;}
+    b=e.target.closest('[data-del-unit]');if(b){if(await confirmBox('این یگان از فروشگاه حذف شود؟','حذف')){await act(()=>api('DELETE','/catalog/unit/'+b.dataset.delUnit));CAT=await api('GET','/catalog');V.eco();}return;}
+    b=e.target.closest('[data-toggle-pack]');if(b){const p=CAT.packs.find(x=>x.sku===b.dataset.togglePack);await act(()=>api('PUT','/catalog/pack/'+encodeURIComponent(p.sku),{active:p.active===false}),p.active===false?'بسته فعال شد':'بسته غیرفعال شد');CAT=await api('GET','/catalog');V.eco();return;}
+    b=e.target.closest('[data-edit-pack]');if(b){const p=CAT.packs.find(x=>x.sku===b.dataset.editPack);const coins=prompt('تعداد سکه',p.coins);if(coins===null)return;const bonus=prompt('سکه هدیه',p.bonus||0);if(bonus===null)return;const priceToman=prompt('قیمت تومان',p.priceToman);if(priceToman===null)return;await act(()=>api('PUT','/catalog/pack/'+encodeURIComponent(p.sku),{coins:+coins,bonus:+bonus,priceToman:+priceToman}),'بسته ذخیره شد');CAT=await api('GET','/catalog');V.eco();return;}
+    b=e.target.closest('[data-del-pack]');if(b){if(await confirmBox('این بسته حذف شود؟','حذف')){await act(()=>api('DELETE','/catalog/pack/'+encodeURIComponent(b.dataset.delPack)));CAT=await api('GET','/catalog');V.eco();}return;}
+  };
+  $('#newUnit').onclick=async()=>{const id=prompt('شناسه انگلیسی یگان (مثلاً laser_tank)');if(!id)return;const name=prompt('نام یگان');if(!name)return;const price=Number(prompt('قیمت سکه','3000'));const icon=prompt('آیکون','⭐')||'⭐';if(await act(()=>api('POST','/catalog/unit',{id,name,price,icon,only:null,desc:'',active:true}),'یگان ساخته شد')){CAT=await api('GET','/catalog');V.eco();}};
+  $('#newPack').onclick=async()=>{const sku=prompt('شناسه محصول مایکت (مثل 500COIN)');if(!sku)return;const coins=Number(prompt('تعداد سکه','500'));const bonus=Number(prompt('سکه هدیه','0'));const priceToman=Number(prompt('قیمت تومان','20000'));if(await act(()=>api('POST','/catalog/pack',{sku,coins,bonus,priceToman,tag:'',active:true}),'بسته ساخته شد')){CAT=await api('GET','/catalog');V.eco();}};
+  $('#saveCfg').onclick=async()=>{const cfg={start_coins:+$('#startCoins').value,alliance_cost:+$('#allianceCost').value,reward:{duel:+$('#duelReward').value,team:+$('#teamReward').value}};if(await act(()=>api('PUT','/catalog/cfg',cfg),'تنظیمات ذخیره شد')){CAT=await api('GET','/catalog');}};
+};
+
+/* ---------- بازی‌ها ---------- */
+V.matches = async () => {
+  const r = await api('GET', '/matches');
+  $('#main').innerHTML = head('بازی‌ها', 'آخرین ۴۰ بازی ثبت‌شده', `<button onclick="go('matches')">🔄</button>`) + (r.matches.map(m => `<div class="card"><div class="row"><b>${m.mode === 'team' ? '🛡️ نبرد تیمی' : '⚔️ دوئل'}</b><span class="chip ${m.status === 'finished' ? 'ok' : 'acc'}">${m.status === 'finished' ? 'تمام‌شده' : 'در جریان'}</span><div class="grow"></div><span class="sub">${fdate(m.created_at)}</span></div>
+    <div class="list">${m.players.map(p => `<div class="it" style="cursor:pointer" data-uu="${p.uid}"><div class="grow"><b>${esc(p.name || '—')}</b><span class="sub">${esc(p.country || 'کشور انتخاب نشده')} · تیم ${p.side === 0 ? 'الف' : 'ب'}</span></div>${p.result ? `<span class="chip ${p.result === 'win' ? 'ok' : 'bad'}">${p.result === 'win' ? 'برد' : 'باخت'}</span>` : ''}${p.reward ? `<span class="chip acc">+${fa(p.reward)}</span>` : ''}</div>`).join('')}</div></div>`).join('') || '<div class="card sub">هنوز بازی‌ای ثبت نشده</div>');
+  document.querySelectorAll('[data-uu]').forEach(y => y.onclick = () => userSheet(y.dataset.uu));
+};
+
+/* ---------- سرور ---------- */
+V.server = async () => {
+  const s = await api('GET', '/settings');
+  $('#main').innerHTML = head('تنظیمات سرور', 'حالت تعمیر و اعلان همگانی') +
+  `<div class="card"><div class="row"><div class="grow"><h2 style="margin:0">🛠️ حالت تعمیر</h2><div class="sub">وقتی روشن باشد ثبت‌نام، ورود و مچ‌میکینگ بسته می‌شود (بازیکنان واردشده بیرون انداخته نمی‌شوند).</div></div><button class="switch ${s.maintenance ? 'on' : ''}" id="mt"></button></div>
+    <label class="f">پیام نمایش‌داده‌شده به بازیکنان</label><input id="mm" maxlength="200" value="${esc(s.maintenance_message)}"></div>
+   <div class="card"><h2>📢 اعلان همگانی</h2><div class="sub" style="margin-bottom:6px">از طریق <span class="ltr">/api/config</span> در دسترس بازی است (نمایش در بازی نیاز به نسخهٔ کلاینت دارد).</div><textarea id="an" rows="3" maxlength="300">${esc(s.announcement)}</textarea></div>
+   <button class="btn-p" id="sv" style="width:100%;padding:13px">💾 ذخیره تنظیمات</button>
+   <div class="card" style="margin-top:14px"><h2>🔗 اتصال</h2><div class="kv"><span>آدرس سرور</span><b class="ltr">${esc(BASE || location.origin)}</b><span>نشست</span><b>معتبر تا ۱۲ ساعت از ورود</b></div></div>`;
+  let on = s.maintenance; $('#mt').onclick = () => { on = !on; $('#mt').classList.toggle('on', on); };
+  $('#sv').onclick = async () => { if (on && !s.maintenance && !(await confirmBox('حالت تعمیر روشن شود؟ ورود و مچ‌میکینگ بسته می‌شود.', 'روشن کن'))) return; await act(() => api('PUT', '/settings', { maintenance: on, maintenance_message: $('#mm').value, announcement: $('#an').value }), 'ذخیره شد'); };
+};
+
+/* ---------- گزارش ---------- */
+const LBL = { style: '🎨 ظاهر اسم', mute: '🔇 سکوت چت', unmute: '🔊 رفع سکوت', message: '📩 پیام خصوصی', note: '📝 یادداشت', login: '🔑 ورود', login_failed: '🚫 ورود ناموفق', coins: '🪙 تغییر سکه', items: '🎖️ آیتم', ban: '⛔ مسدود', unban: '✅ رفع مسدودی', rename: '✏️ تغییر نام', password: '🔑 رمز', logout: '📴 خروج دستگاه‌ها', reset_stats: '♻️ صفر کردن آمار', bulk_coins: '🎉 هدیهٔ همگانی', gift_create: '🎁 ساخت کد', gift_update: '✏️ ویرایش کد', gift_delete: '🗑️ حذف کد', settings: '🛠️ تنظیمات' };
+V.log = async () => {
+  const r = await api('GET', '/log');
+  $('#main').innerHTML = head('گزارش ادمین', 'ثبت همهٔ کارهای مدیریتی (۱۰۰ مورد آخر)', `<button onclick="go('log')">🔄</button>`) + `<div class="card"><div class="list">${r.log.map(l => `<div class="it"><div class="grow"><b>${LBL[l.action] || esc(l.action)}</b> <span class="sub" style="display:inline">${esc(l.target)}</span><span class="sub ltr" style="direction:ltr;text-align:right;word-break:break-all">${esc(l.detail === '{}' || l.detail === '""' ? '' : l.detail)}</span></div><span class="sub">${fdate(l.at)}<br><span class="ltr">${esc(l.ip)}</span></span></div>`).join('') || '<div class="sub">خالی</div>'}</div></div>`;
+};
+
+/* ---------- پشتیبانی ---------- */
+const SP_CATS = { finance: ['💰', 'مالی'], bug: ['🐞', 'گزارش باگ'], payment: ['🧾', 'خرید ناموفق'], password: ['🔑', 'فراموشی رمز عبور'] };
+const SP_ST = { new: 'در انتظار بررسی', reviewing: 'در حال بررسی', waiting: 'منتظر پاسخ کاربر', answered: 'پاسخ داده شد', closed: 'بسته شده' };
+const SP_PRI = ['عادی', '⚠️ مهم', '🚨 فوری'];
+const SP_QUICK = {
+  finance: ['سلام، حساب شما بررسی شد و موجودی اصلاح گردید. اگر مورد دیگری هست بفرمایید.', 'لطفاً زمان تقریبی و مبلغ تراکنش را بنویسید تا بررسی کنیم.'],
+  bug: ['ممنون از گزارش شما. لطفاً بنویسید دقیقاً در کدام حالت بازی (دوئل/تیمی) و چه ساعتی رخ داد.', 'مشکل شما به تیم فنی ارجاع شد؛ ممنون از صبوری‌تان.'],
+  payment: ['لطفاً کد پیگیری پرداخت و ساعت خرید را بفرستید تا تراکنش را پیگیری کنیم.', 'خرید شما تأیید و سکه به حسابتان اضافه شد. لطفاً بازی را یک بار ببندید و باز کنید.'],
+  password: ['رمز جدید برای حساب شما تنظیم شد. بعد از ورود، آن را از بخش حساب کاربری تغییر دهید.', 'برای تأیید مالکیت حساب، نام نمایشی و تقریباً تاریخ ساخت حساب را بنویسید.'],
+};
+const SP_ALL = ['ممنون از پیام شما، در حال بررسی هستیم.', 'مشکل شما برطرف شد. اگر مورد دیگری هست بفرمایید، در غیر این صورت گفتگو بسته می‌شود.', 'برای بررسی بیشتر، لطفاً عکس یا توضیح کامل‌تری ارسال کنید.'];
+const SPS = { view: 'open', cat: '', q: '', id: 0, last: 0, msgs: [], d: null, timer: null };
+async function supPoll() { try { const s = await api('GET', '/support/stats'); if (s.waiting !== SUPW) { SUPW = s.waiting; drawNav(); } } catch {} clearTimeout(supPoll.t); supPoll.t = setTimeout(() => TOKEN && supPoll(), 30000); }
+const spTime = t => fdate(t);
+V.support = async () => {
+  clearInterval(SPS.timer); SPS.timer = null;
+  const [st, ls] = await Promise.all([api('GET', '/support/stats'), api('GET', `/support/tickets?view=${SPS.view}&cat=${SPS.cat}&q=${encodeURIComponent(SPS.q)}`)]);
+  SUPW = st.waiting; drawNav();
+  const tabs = [['open', `📥 باز (${fa(st.open)})`], ['closed', `🗂️ تاریخچه (${fa(st.closed)})`]];
+  $('#main').innerHTML = head('پشتیبانی', 'گفتگوهای کاربران؛ پاسخ بدهید، وضعیت را مشخص کنید و ببندید', `<button onclick="go('support')">🔄 تازه‌سازی</button>`) +
+    `<div class="grid g4" style="margin-bottom:14px"><div class="stat"><em>⏳</em><span>منتظر پاسخ شما</span><b>${fa(st.waiting)}</b></div><div class="stat"><em>📂</em><span>گفتگوی باز</span><b>${fa(st.open)}</b></div><div class="stat"><em>✅</em><span>بسته‌شده</span><b>${fa(st.closed)}</b></div><div class="stat"><em>⭐</em><span>میانگین رضایت</span><b>${st.avg_rating ? fa(st.avg_rating) + ' / ۵' : '—'}</b></div></div>
+    <div class="sp ${SPS.id ? 'det' : ''}" id="spBox"><div class="card sp-list"><div class="tabs">${tabs.map(([v, t]) => `<button class="${SPS.view === v ? 'on' : ''}" onclick="SPS.view='${v}';go('support')">${t}</button>`).join('')}</div>
+      <div class="row" style="margin-bottom:8px"><select class="grow" onchange="SPS.cat=this.value;go('support')"><option value="">همهٔ موضوع‌ها</option>${Object.entries(SP_CATS).map(([k, [i, t]]) => `<option value="${k}" ${SPS.cat === k ? 'selected' : ''}>${i} ${t}</option>`).join('')}</select></div>
+      <input class="ltr" style="margin-bottom:10px" placeholder="🔍 نام کاربری / نام نمایشی / UID" value="${esc(SPS.q)}" onkeydown="if(event.key==='Enter'){SPS.q=this.value.trim();go('support')}">
+      ${ls.tickets.length ? ls.tickets.map(t => `<div class="sp-t ${t.awaiting ? 'aw' : ''} ${SPS.id === t.id ? 'on' : ''}" onclick="spOpen(${t.id})"><div class="ic">${t.icon}</div><div class="grow"><div class="row" style="gap:6px"><b>${esc(t.display_name)}</b>${t.priority ? `<span class="pr${t.priority}">${t.priority === 2 ? '🚨' : '⚠️'}</span>` : ''}<span class="sub" style="margin-right:auto">${ago(t.updated_at)}</span></div>
+        <div class="ln">${t.last_sender === 'admin' ? '↩️ ' : ''}${t.last_img && !t.last_text ? '🖼️ عکس' : esc(t.last_text) || '—'}</div><div class="row" style="gap:6px;margin-top:4px"><span class="st ${t.status}">${esc(t.status_label)}</span><span class="sub">${esc(t.category_label)}</span>${t.awaiting ? '<span class="chip acc" style="margin-right:auto">منتظر شما</span>' : ''}</div></div></div>`).join('')
+        : `<div class="sub" style="text-align:center;padding:26px 0">${SPS.view === 'open' ? '🎉 گفتگوی بازی وجود ندارد' : 'تاریخچه‌ای نیست'}</div>`}</div>
+      <div id="spDet"><div class="card sub" style="text-align:center;padding:50px 10px">👈 یک گفتگو را از فهرست انتخاب کنید</div></div></div>`;
+  if (SPS.id) await spLoad(true);
+};
+window.spOpen = async id => { SPS.id = id; SPS.last = 0; SPS.msgs = []; $('#spBox').classList.add('det'); document.querySelectorAll('.sp-t').forEach(x => x.classList.remove('on')); await spLoad(true); scrollTo(0, 0); };
+window.spBack = () => { SPS.id = 0; clearInterval(SPS.timer); SPS.timer = null; go('support'); };
+async function spLoad(first) {
+  if (!SPS.id || PAGE !== 'support') return;
+  const r = await act(() => api('GET', `/support/tickets/${SPS.id}?after=${SPS.last}`)); if (!r) return;
+  if (first) { SPS.msgs = []; SPS.last = 0; }
+  r.messages.forEach(m => { if (!SPS.msgs.some(x => x.id === m.id)) SPS.msgs.push(m); SPS.last = Math.max(SPS.last, m.id); });
+  const grew = r.messages.length; SPS.d = r; if (first || grew || !$('#spHead')) spDraw(first || grew);
+  if (!SPS.timer) SPS.timer = setInterval(() => { if (PAGE !== 'support' || !SPS.id) { clearInterval(SPS.timer); SPS.timer = null; return; } spLoad(false).catch(() => {}); }, 8000);
+}
+function spDraw(scroll) {
+  const d = SPS.d, t = d.ticket, u = d.user, q = d.quota, keep = $('#spTxt') ? $('#spTxt').value : '', closed = t.status === 'closed', imgs = SPS.msgs.filter(m => m.image);
+  const box = $('#spMsgs'), pos = box ? box.scrollTop : 0, atEnd = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  $('#spDet').innerHTML = `<div id="spHead" class="card"><div class="row" style="margin-bottom:10px"><button class="btn-s" onclick="spBack()">→ فهرست</button><h2 style="margin:0">${t.icon} ${esc(t.category_label)} <span class="sub">#${fa(t.id)}</span></h2><span class="st ${t.status}" style="margin-right:auto">${esc(t.status_label)}</span></div>
+    <div class="sp-user">
+      <div><span>نام نمایشی</span><b>${esc(u.display_name)} ${u.online ? '<i class="dot on"></i>' : ''}${u.banned ? ' <span class="chip bad">مسدود</span>' : ''}</b></div>
+      <div><span>نام کاربری</span><b class="cp ltr" onclick="spCopy('${esc(u.username)}')">${esc(u.username)}</b></div>
+      <div><span>شناسهٔ عددی (UID)</span><b class="cp ltr" onclick="spCopy('${u.uid}')">${u.uid}</b></div>
+      <div><span>رمز عبور</span><b>🔒 رمز ذخیره نمی‌شود (هش)</b><button class="btn-s btn-g" style="margin-top:6px" onclick="spPw(${u.uid})">🔑 تنظیم رمز جدید</button></div>
+      <div><span>سکه / بازی / برد</span><b>${fa(u.coins)} / ${fa(u.games)} / ${fa(u.wins)}</b></div>
+      <div><span>عضویت · آخرین حضور</span><b>${fday(u.created_at)} · ${ago(u.last_seen)}</b></div>
+    </div><div id="spPw"></div>
+    <div class="row" style="margin-top:12px"><span class="sub">وضعیت:</span>${['reviewing', 'waiting', 'answered'].map(s => `<button class="btn-s ${t.status === s ? 'btn-p' : ''}" ${closed ? 'disabled' : ''} onclick="spStatus('${s}')">${SP_ST[s]}</button>`).join('')}
+      ${closed ? `<button class="btn-s btn-g" onclick="spReopen()">↩️ بازکردن مجدد</button>` : `<button class="btn-s btn-d" onclick="spClose()">🔒 بستن گفتگو</button>`}
+      <select style="width:auto" onchange="spPri(this.value)" ${closed ? 'disabled' : ''}>${SP_PRI.map((x, i) => `<option value="${i}" ${t.priority === i ? 'selected' : ''}>${x}</option>`).join('')}</select>
+      <button class="btn-s" onclick="ST.users.q='${u.uid}';spUser(${u.uid})">👤 پروفایل کامل</button></div></div>
+    ${imgs.length ? `<div class="card"><h2>🖼️ عکس‌های کاربر (${fa(imgs.length)})</h2><div class="gal">${imgs.map(m => `<img src="${m.image}" onclick="spZoom(${m.id})" alt="">`).join('')}</div></div>` : ''}
+    <div class="card"><div class="row" style="margin-bottom:8px"><h2 style="margin:0">💬 گفتگو</h2><span class="chip ${q.text_used >= q.text_max && q.img_used >= q.img_max ? 'bad' : ''}" style="margin-right:auto">سهمیهٔ این مرحله: پیام ${fa(q.text_used)}/${fa(q.text_max)} · عکس ${fa(q.img_used)}/${fa(q.img_max)}</span></div>
+      <div class="sp-msgs" id="spMsgs">${SPS.msgs.map(m => `<div class="sm ${m.sender}">${m.sender === 'note' ? '<b>📝 یادداشت داخلی (کاربر نمی‌بیند)</b><br>' : ''}${m.image ? `<img src="${m.image}" onclick="spZoom(${m.id})" alt="">` : ''}${m.text ? `<p>${esc(m.text)}</p>` : ''}<small>${spTime(m.at)}</small></div>`).join('')}</div>
+      ${closed ? '<div class="sub" style="text-align:center;padding:8px">این گفتگو بسته شده است.' + (t.rating ? ` امتیاز کاربر: <b style="color:var(--acc)">${'★'.repeat(t.rating)}</b>` : ' هنوز امتیازی ثبت نشده.') + '</div>' : `
+      <div class="qr">${[...(SP_QUICK[t.category] || []), ...SP_ALL].map((x, i) => `<button class="btn-s" data-q="${esc(x)}" onclick="$('#spTxt').value=this.dataset.q;$('#spTxt').focus()">${esc(x.slice(0, 26))}…</button>`).join('')}</div>
+      <textarea id="spTxt" rows="3" placeholder="پاسخ به کاربر…">${esc(keep)}</textarea>
+      <div class="row" style="margin-top:8px"><select id="spNext" style="width:auto"><option value="answered">بعد از ارسال: پاسخ داده شد</option><option value="reviewing">بعد از ارسال: در حال بررسی</option><option value="waiting">بعد از ارسال: منتظر پاسخ کاربر</option></select>
+        <button class="btn-s" onclick="spNote()">📝 یادداشت داخلی</button><button class="btn-p" style="margin-right:auto" onclick="spReply()">ارسال پاسخ ➤</button></div>`}</div>
+    ${d.previous.length ? `<div class="card"><h2>🕘 گفتگوهای قبلی این کاربر</h2><div class="list">${d.previous.map(x => `<div class="it" style="cursor:pointer" onclick="spOpen(${x.id})"><div class="grow"><b>${x.icon} ${esc(x.category_label)}</b><span class="sub">${fday(x.created_at)}${x.rating ? ' · ' + '★'.repeat(x.rating) : ''}</span></div><span class="st ${x.status}">${esc(x.status_label)}</span></div>`).join('')}</div></div>` : ''}`;
+  const nb = $('#spMsgs'); if (nb) nb.scrollTop = scroll || atEnd ? nb.scrollHeight : pos;
+}
+const spReload = async () => { SPS.last = 0; SPS.msgs = []; await spLoad(true); };
+window.spCopy = async v => { try { await navigator.clipboard.writeText(String(v)); toast('کپی شد'); } catch { toast(String(v)); } };
+window.spZoom = id => { const m = SPS.msgs.find(x => x.id === id); if (!m) return; $('#zoom img').src = m.image; $('#zoom').classList.add('on'); };
+window.spUser = uid => { userSheet(uid); };
+window.spReply = async () => { const text = $('#spTxt').value.trim(); if (!text) return toast('متن پاسخ خالی است', 'bad'); const r = await act(() => api('POST', `/support/tickets/${SPS.id}/reply`, { text, status: $('#spNext').value }), 'پاسخ ارسال شد'); if (r) { $('#spTxt').value = ''; await spLoad(false); go('support'); } };
+window.spNote = async () => { const text = $('#spTxt').value.trim(); if (!text) return toast('متن یادداشت خالی است', 'bad'); if (await act(() => api('POST', `/support/tickets/${SPS.id}/note`, { text }), 'یادداشت ثبت شد')) { $('#spTxt').value = ''; await spLoad(false); } };
+window.spStatus = async s => { if (await act(() => api('POST', `/support/tickets/${SPS.id}/status`, { status: s }), 'وضعیت تغییر کرد — کاربر هم می‌بیند')) go('support'); };
+window.spPri = async v => { await act(() => api('POST', `/support/tickets/${SPS.id}/priority`, { priority: +v }), 'اولویت ثبت شد'); };
+window.spClose = async () => { if (!(await confirmBox('گفتگو بسته شود؟ به تاریخچهٔ کاربر منتقل می‌شود و او می‌تواند گفتگوی جدید بسازد.', 'بستن گفتگو'))) return; if (await act(() => api('POST', `/support/tickets/${SPS.id}/status`, { status: 'closed' }), 'گفتگو بسته شد')) { SPS.id = 0; go('support'); } };
+window.spReopen = async () => { if (await act(() => api('POST', `/support/tickets/${SPS.id}/reopen`, {}), 'گفتگو دوباره باز شد')) { SPS.view = 'open'; go('support'); } };
+window.spPw = async uid => {
+  const al = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', pw = [...crypto.getRandomValues(new Uint8Array(10))].map(x => al[x % al.length]).join('');
+  if (!(await confirmBox('رمز جدید برای این کاربر تنظیم شود؟ همهٔ نشست‌های فعلی او خارج می‌شوند.', 'تنظیم رمز'))) return;
+  if (await act(() => api('POST', `/users/${uid}/password`, { password: pw }))) $('#spPw').innerHTML = `<div class="newpw">رمز جدید (فقط همین الان نمایش داده می‌شود): <code>${pw}</code> <button class="btn-s" onclick="spCopy('${pw}')">کپی</button><div class="sub" style="margin-top:4px">آن را برای کاربر در گفتگو بفرستید و از او بخواهید بعد از ورود تغییرش دهد.</div></div>`;
+};
+
+if (TOKEN && BASE) start().catch(() => {});
+</script>
+</body>
+</html>
