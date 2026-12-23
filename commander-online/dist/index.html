@@ -15630,7 +15630,18 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false; // به‌روزرسانی سایه از داخل renderLoop کنترل می‌شود
 renderer.shadowMap.needsUpdate = true;
 renderer.outputEncoding = THREE.LinearEncoding;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+/* رنگ‌پردازی سینمایی داخل خود شیدر (بدون رندر اضافه): ACES + اشباع، کنتراست ملایم، سایهٔ خنک و روشنایی گرم */
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
+  'vec3 CustomToneMapping( vec3 color ) { return color; }',
+  `vec3 CustomToneMapping( vec3 color ) {
+    vec3 c = ACESFilmicToneMapping( color );
+    float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
+    c = mix( vec3( l ), c, 1.22 );
+    c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.22 );
+    c *= mix( vec3( 0.98, 1.0, 1.04 ), vec3( 1.06, 1.01, 0.94 ), smoothstep( 0.08, 0.65, l ) );
+    return clamp( c, 0.0, 1.0 );
+  }`);
+renderer.toneMapping = THREE.ShaderChunk.tonemapping_pars_fragment.indexOf('1.22') > 0 ? THREE.CustomToneMapping : THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
 // نور پرکننده‌ی سرد از جهت مخالف برای عمق و حجم بیشتر (بدون سایه)
 const fillLight = new THREE.DirectionalLight(0x9fc4ff, 0.30);
@@ -34922,9 +34933,9 @@ body.gfx-low .fx-stagger>*,body.gfx-low .fx-stagger #panelBody>*{animation:none!
   window.__atmoPlus = true;
 
   const C = (h) => new THREE.Color(h);
-  const NIGHT = { key: C(0xb9c8ff), sky: C(0xb2c6e2), gnd: C(0x1a2434), bg: C(0x050d1a), sea: C(0x0b1f33) };
-  const DAY   = { key: C(0xfff3e0), sky: C(0xd2e8ff), gnd: C(0x4b5b6a), bg: C(0x3d6ea3), sea: C(0x1b5a86) };
-  const TWI   = { key: C(0xff8f4a), sky: C(0xffb98a), gnd: C(0x2a2030), bg: C(0x6b4a5a), sea: C(0x274a66) };
+  const NIGHT = { key: C(0xb9c8ff), sky: C(0xb2c6e2), gnd: C(0x243148), bg: C(0x050d1a), sea: C(0x16425c) };
+  const DAY   = { key: C(0xffe9c4), sky: C(0xbfdcff), gnd: C(0x5a5348), bg: C(0x4a86c4), sea: C(0x0f527f) };
+  const TWI   = { key: C(0xffa255), sky: C(0xf2b7a0), gnd: C(0x33263a), bg: C(0x7a506a), sea: C(0x1f4f72) };
   const tmpA = new THREE.Color(), tmpB = new THREE.Color();
   const ORIG = { bg: null, fog: null, exp: null, seaCol: null, key: null, sky: null, gnd: null };
 
@@ -34973,7 +34984,7 @@ body.gfx-low .fx-stagger>*,body.gfx-low .fx-stagger #panelBody>*{animation:none!
 
       // phase: 8 turns = one day; the game begins just after sunrise
       const turn = (typeof gameState !== 'undefined' && gameState && gameState.turn) ? gameState.turn : 1;
-      const target = (turn - 1) / 8 + 0.04;
+      const target = (turn - 1) / 8 + 0.09;
       if (cur === null || Math.abs(target - cur) > 3) cur = target;
       cur += (target - cur) * (1 - Math.exp(-Math.min(100, frameMs || 16) / 900));
 
@@ -34984,12 +34995,12 @@ body.gfx-low .fx-stagger>*,body.gfx-low .fx-stagger #panelBody>*{animation:none!
       const br = (typeof SETTINGS !== 'undefined' && Number(SETTINGS.brightness)) || 1;
 
       mix3(tmpA, NIGHT.key, DAY.key, TWI.key, dayF, twi, 0.8); dirLight.color.copy(tmpA);
-      dirLight.intensity = (0.62 + 0.52 * dayF + 0.10 * twi) * br;
+      dirLight.intensity = (0.66 + 0.70 * dayF + 0.16 * twi) * br;
       mix3(tmpA, NIGHT.sky, DAY.sky, TWI.sky, dayF, twi, 0.45); hemiLight.color.copy(tmpA);
       mix3(tmpB, NIGHT.gnd, DAY.gnd, TWI.gnd, dayF, twi, 0.35); hemiLight.groundColor.copy(tmpB);
-      hemiLight.intensity = (0.40 + 0.18 * dayF) * br;
+      hemiLight.intensity = (0.40 + 0.14 * dayF) * br;
       if (typeof fillLight !== 'undefined') fillLight.intensity = (0.30 - 0.10 * dayF) * br;
-      renderer.toneMappingExposure = 1.18 - 0.10 * dayF;
+      renderer.toneMappingExposure = 1.20 - 0.10 * dayF;
 
       mix3(tmpA, NIGHT.bg, DAY.bg, TWI.bg, dayF, twi, 0.7);
       scene.background.copy(tmpA); scene.fog.color.copy(tmpA);
@@ -35011,7 +35022,7 @@ body.gfx-low .fx-stagger>*,body.gfx-low .fx-stagger #panelBody>*{animation:none!
 
       if (veil && now - lastOverlay > 600) {
         lastOverlay = now;
-        const vig = 0.30 + 0.22 * nightF;
+        const vig = 0.18 + 0.24 * nightF;
         const warm = (0.12 * twi).toFixed(3);
         const cool = (0.10 * nightF).toFixed(3);
         veil.style.background =
