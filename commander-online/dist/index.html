@@ -16036,11 +16036,15 @@ function getMat(hexColor, opts = {}) {
 }
 
 let _sharedGeoSet = null;
+let _sharedBaseDone = false;
 let _sharedMatSet = null;
 function disposeObject3D(root) {
   if (!root) return;
-  if (!_sharedGeoSet) {
-    _sharedGeoSet = new Set([
+  // [perf-fix] قبلاً اگر مدل‌های GLB زودتر Set را می‌ساختند، مواد/هندسه‌های مشترک محافظت نمی‌شدند
+  // و با هر حذف یک موجودیت، شیدرها دور ریخته و دوباره کامپایل می‌شدند (مکث).
+  if (!_sharedBaseDone) {
+    _sharedBaseDone = true;
+    const _baseGeo = [
       typeof hexTileGeo !== 'undefined' ? hexTileGeo : null,
       typeof highlightHexGeo !== 'undefined' ? highlightHexGeo : null,
       typeof moveHexGeo !== 'undefined' ? moveHexGeo : null,
@@ -16051,33 +16055,36 @@ function disposeObject3D(root) {
       ...(typeof _hlRingCache !== 'undefined' ? Object.values(_hlRingCache) : []),
       typeof DEBRIS_GEO !== 'undefined' ? DEBRIS_GEO : null,
       ...(typeof GEO !== 'undefined' ? Object.values(GEO) : [])
-    ].filter(Boolean));
-  }
-  if (!_sharedMatSet) {
-    _sharedMatSet = new Set([
+    ].filter(Boolean);
+    if (!_sharedGeoSet) _sharedGeoSet = new Set();
+    _baseGeo.forEach(g => _sharedGeoSet.add(g));
+    const _baseMat = [
       typeof TERRAIN_MAT !== 'undefined' ? TERRAIN_MAT : null,
       typeof VC_MAT !== 'undefined' ? VC_MAT : null,
       typeof CITY_GLOW_MAT !== 'undefined' ? CITY_GLOW_MAT : null,
       typeof IND_GLOW_MAT !== 'undefined' ? IND_GLOW_MAT : null,
       typeof BEACON_GLOW_MAT !== 'undefined' ? BEACON_GLOW_MAT : null,
       typeof moveFillMat !== 'undefined' ? moveFillMat : null,
-      typeof moveRingMat !== 'undefined' ? moveRingMat : null
-    ].filter(Boolean));
+      typeof moveRingMat !== 'undefined' ? moveRingMat : null,
+      typeof VC_MAT_BLD !== 'undefined' ? VC_MAT_BLD : null,
+      typeof seaMat !== 'undefined' ? seaMat : null
+    ].filter(Boolean);
+    if (!_sharedMatSet) _sharedMatSet = new Set();
+    _baseMat.forEach(m => _sharedMatSet.add(m));
   }
   root.traverse(obj => {
     if (obj.geometry && !_sharedGeoSet.has(obj.geometry)) {
       obj.geometry.dispose();
     }
-    if (obj.material) {
-      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-      for (let i = 0; i < mats.length; i++) {
-        const m = mats[i];
-        if (m && !_sharedMatSet.has(m) && !(m.userData && m.userData._shared)) {
-          m.dispose();
-        }
-      }
-    }
+    // مواد را dispose نمی‌کنیم: این کار شیدر کامپایل‌شده را دور می‌ریزد و دفعه‌ی بعد مکث می‌سازد.
+    // خود شیء ماده بدون ارجاع، توسط مرورگر آزاد می‌شود.
   });
+}
+// کلون از قالب مدل سه‌بعدی: هندسه‌ی قالب مشترک است و نباید با حذف یک نسخه آزاد شود
+function _keepClone(tpl) {
+  if (!_sharedGeoSet) _sharedGeoSet = new Set();
+  tpl.traverse(o => { if (o.geometry) _sharedGeoSet.add(o.geometry); });
+  return tpl.clone(true);
 }
 
 // Create Extruded Hex Tile Geometry (Pointy-Top in XZ plane)
@@ -16170,6 +16177,7 @@ function rebuild3DMap() {
   }
   raycastTargets.length = 0;
   for (const k in hexMeshes) delete hexMeshes[k];
+  if (_topYCache) _topYCache.clear();
 
   const ownerIndex = {};
   Object.keys(gameState.countries).forEach((k, i) => ownerIndex[k] = i);
@@ -16318,9 +16326,17 @@ function rebuild3DMap() {
   mapDirty = false;
 }
 
+// [perf] هر فریم صدها بار صدا زده می‌شود؛ نتیجه با کلید عددی نگه داشته می‌شود (با بازسازی نقشه پاک می‌شود)
+var _topYCache = new Map();
 function getHexTopY(q, r) {
-  const m = hexMeshes[hexKey(q, r)];
-  return m ? m.userData.topY : HEX_HEIGHT;
+  const k = q * 65536 + r;
+  let y = _topYCache.get(k);
+  if (y === undefined) {
+    const m = hexMeshes[hexKey(q, r)];
+    if (!m) return HEX_HEIGHT;
+    y = m.userData.topY; _topYCache.set(k, y);
+  }
+  return y;
 }
 
 // ============================================================================
@@ -16346,8 +16362,10 @@ function muteColor(hex, sMul, lMul) {
   return (_mcCache[k] = '#' + c.getHexString());
 }
 const VC_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.08, flatShading: false });
+VC_MAT.color.setScalar(1.1);
 _addRim(VC_MAT, false);
 const VC_MAT_BLD = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.12, flatShading: false });
+VC_MAT_BLD.color.setScalar(1.1);
 _addRim(VC_MAT_BLD, true);
 const CITY_GLOW_MAT = new THREE.MeshStandardMaterial({ color: 0xffe4a0, emissive: 0xffb347, emissiveIntensity: 0.82, roughness: 0.45, flatShading: true });
 const IND_GLOW_MAT = new THREE.MeshStandardMaterial({ color: 0xffd27d, emissive: 0xf59e0b, emissiveIntensity: 0.90, roughness: 0.4, flatShading: true });
@@ -16365,25 +16383,53 @@ GEO.gable.computeVertexNormals();
 // برج خنک‌کننده (پروفیل هذلولی) برای کارخانهٔ لول ۳
 GEO.cool = _ni(new THREE.LatheGeometry([[0.001, 0], [1, 0], [0.93, 0.2], [0.8, 0.45], [0.73, 0.65], [0.77, 0.85], [0.83, 1], [0.001, 1]].map(a => new THREE.Vector2(a[0], a[1])), 22));
 GEO.cool.computeVertexNormals();
+// رأس‌های یکتای هر شکل پایه (همان ترتیب مثلث‌ها)؛ یک‌بار ساخته می‌شود
+const _mbSrcCache = new WeakMap();
+function _mbSource(geo) {
+  let r = _mbSrcCache.get(geo); if (r) return r;
+  const pa = geo.attributes.position, na = geo.attributes.normal, gi = geo.index, n = gi ? gi.count : pa.count;
+  const map = new Map(), pos = [], nor = [], idx = [];
+  for (let t = 0; t < n; t++) {
+    const i = gi ? gi.getX(t) : t;
+    const a = pa.getX(i), b = pa.getY(i), c = pa.getZ(i), d = na.getX(i), e = na.getY(i), f = na.getZ(i);
+    const key = a + ',' + b + ',' + c + ',' + d + ',' + e + ',' + f;
+    let u = map.get(key);
+    if (u === undefined) { u = pos.length / 3; map.set(key, u); pos.push(a, b, c); nor.push(d, e, f); }
+    idx.push(u);
+  }
+  r = { pos, nor, idx }; _mbSrcCache.set(geo, r); return r;
+}
+// رنگ رأس تا ۱٫۱ می‌رود (روشن‌تر کردن سطوح بالا)؛ در ۸ بیت تقسیم و در ماده دوباره ضرب می‌شود
+const VC_BOOST = 1.1;
 class MB {
-  constructor() { this.p = []; this.n = []; this.c = []; this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.col = new THREE.Color(); this.vp = new THREE.Vector3(); this.vs = new THREE.Vector3(); this.v = new THREE.Vector3(); }
+  constructor() { this.p = []; this.n = []; this.c = []; this.i = []; this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.col = new THREE.Color(); this.vp = new THREE.Vector3(); this.vs = new THREE.Vector3(); this.v = new THREE.Vector3(); }
   add(geo, color, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) {
     this.e.set(rx, ry, rz); this.q.setFromEuler(this.e);
     this.m.compose(this.vp.set(x, y, z), this.q, this.vs.set(sx, sy, sz));
-    const nm = (this.nm || (this.nm = new THREE.Matrix3())).getNormalMatrix(this.m), c = this.col.set(color), pa = geo.attributes.position, na = geo.attributes.normal, v = this.v;
-    for (let i = 0; i < pa.count; i++) {
-      v.fromBufferAttribute(pa, i).applyMatrix4(this.m); this.p.push(v.x, v.y, v.z); const py = v.y;
-      v.fromBufferAttribute(na, i).applyMatrix3(nm).normalize(); this.n.push(v.x, v.y, v.z);
+    const nm = (this.nm || (this.nm = new THREE.Matrix3())).getNormalMatrix(this.m), c = this.col.set(color), src = _mbSource(geo), v = this.v;
+    const base = this.p.length / 3, sp = src.pos, sn = src.nor;
+    for (let k = 0; k < src.idx.length; k++) this.i.push(base + src.idx[k]);
+    for (let i = 0; i < sp.length; i += 3) {
+      v.set(sp[i], sp[i + 1], sp[i + 2]).applyMatrix4(this.m); this.p.push(v.x, v.y, v.z); const py = v.y;
+      v.set(sn[i], sn[i + 1], sn[i + 2]).applyMatrix3(nm).normalize(); this.n.push(v.x, v.y, v.z);
       { let k = v.y > 0.5 ? 1.1 : (v.y < -0.5 ? 0.62 : 1.0); if (window._bld) k *= 0.58 + 0.42 * Math.min(1, Math.max(0, (py - 1.5) / 10)); this.c.push(c.r * k, c.g * k, c.b * k); }
     }
     return this;
   }
   mesh(cast = true, mat) {
     if (!mat) mat = window._bld ? VC_MAT_BLD : VC_MAT;
-    const g = new THREE.BufferGeometry();
+    // حافظه‌ی فشرده: رأس‌های مشترک یک‌بار (index)، نرمال و رنگ ۸ بیتی؛ ظاهر همان است
+    const g = new THREE.BufferGeometry(), nv = this.p.length / 3;
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    const nb = new Int8Array(nv * 4);
+    for (let i = 0, o = 0; i < nv * 3; i += 3, o += 4) { nb[o] = Math.round(this.n[i] * 127); nb[o + 1] = Math.round(this.n[i + 1] * 127); nb[o + 2] = Math.round(this.n[i + 2] * 127); }
+    g.setAttribute('normal', new THREE.BufferAttribute(nb, 4, true));
+    if (mat.vertexColors) {   // ماده‌های نورانی رنگ رأس را نمی‌خوانند
+      const cb = new Uint8Array(nv * 4), K = 255 / VC_BOOST;
+      for (let i = 0, o = 0; i < nv * 3; i += 3, o += 4) { cb[o] = Math.round(this.c[i] * K); cb[o + 1] = Math.round(this.c[i + 1] * K); cb[o + 2] = Math.round(this.c[i + 2] * K); cb[o + 3] = 255; }
+      g.setAttribute('color', new THREE.BufferAttribute(cb, 4, true));
+    }
+    g.setIndex(new THREE.BufferAttribute(nv > 65535 ? new Uint32Array(this.i) : new Uint16Array(this.i), 1));
     const m = new THREE.Mesh(g, mat); m.castShadow = cast; m.receiveShadow = true; return m;
   }
 }
@@ -20089,6 +20135,7 @@ function syncEntities3D(now, dt) {
   const t = now / 1000;
   const highDetail = (typeof SETTINGS === 'undefined' || SETTINGS.animDetail !== 'low');
   const heavyFx = (typeof SETTINGS === 'undefined' || SETTINGS.heavyFx !== false);
+  let popping = false; for (const _k in entityPopFx) { popping = true; break; }
 
   // 1. Sync Cities
   const activeCityIds = new Set(Object.keys(gameState.cities));
@@ -20119,7 +20166,7 @@ function syncEntities3D(now, dt) {
       }
     }
     if (entry.marker && entry.marker.userData.update) entry.marker.userData.update(t);
-    const popS = getEntityPopScale('city_' + city.id, now);
+    const popS = popping ? getEntityPopScale('city_' + city.id, now) : 1;
     entry.group.scale.setScalar(popS);
     if (highDetail && !entry.group.__culled) {
       if (entry.group.userData.spire) {
@@ -20187,7 +20234,7 @@ function syncEntities3D(now, dt) {
       facilityGroup.add(g);
       entry = facMeshes[fac.id] = { group: g, sig, smokeAcc: 0 };
     }
-    entry.group.scale.setScalar(getEntityPopScale('fac_' + fac.id, now));
+    entry.group.scale.setScalar(popping ? getEntityPopScale('fac_' + fac.id, now) : 1);
     const ek = Math.max(0, fac.efficiency / 100);
     const ud = entry.group.userData;
     if (highDetail && !entry.group.__culled) {
@@ -20296,7 +20343,7 @@ function syncEntities3D(now, dt) {
 
     entry.group.position.set(px, baseY + bounce, pz);
     entry.group.rotation.y = v.yaw;
-    entry.group.scale.setScalar(getEntityPopScale('unit_' + u.id, now));
+    entry.group.scale.setScalar(popping ? getEntityPopScale('unit_' + u.id, now) : 1);
 
     const ud = entry.group.userData;
     if (ud.mainRotor) ud.mainRotor.rotation.y += 0.65 * dt;
@@ -21780,7 +21827,7 @@ function buildPier3D(port, co) {
 let MODEL3D = { ready: false, templates: {}, _started: false };
 const FLAG_MAT_CACHE = {};
 function FLAG_MAT(color) {
-  if (!FLAG_MAT_CACHE[color]) FLAG_MAT_CACHE[color] = new THREE.MeshBasicMaterial({ color: color });
+  if (!FLAG_MAT_CACHE[color]) { FLAG_MAT_CACHE[color] = new THREE.MeshBasicMaterial({ color: color }); FLAG_MAT_CACHE[color].userData._shared = true; }
   return FLAG_MAT_CACHE[color];
 }
 let FLAG_GEO = null, FLAG_POLE_GEO = null;
@@ -22056,7 +22103,7 @@ function buildShip3D(ship, co) {
   const root = new THREE.Group();
   const len = ship.kind === 'tanker' ? 42.0 : (ship.kind === 'destroyer' ? 37.0 : 48.0);
   const tpl = (typeof cloneModel3D === 'function') ? cloneModel3D(ship.kind, len) : null;
-  if (tpl && !FLAG_GEO) { FLAG_GEO = new THREE.BoxGeometry(2.7, 0.8, 0.16); FLAG_POLE_GEO = new THREE.BoxGeometry(0.22, 2.8, 0.22); }
+  if (tpl && !FLAG_GEO) { FLAG_GEO = new THREE.BoxGeometry(2.7, 0.8, 0.16); FLAG_POLE_GEO = new THREE.BoxGeometry(0.22, 2.8, 0.22); if (!_sharedGeoSet) _sharedGeoSet = new Set(); _sharedGeoSet.add(FLAG_GEO); _sharedGeoSet.add(FLAG_POLE_GEO); }
   if (tpl) {
     tpl.group.position.y = -1.1; // بدنه بالاتر از آب تا ناو کاملاً پیدا باشد
     root.add(tpl.group);
@@ -27359,8 +27406,9 @@ function stepFuelSystem(now, dt) {
   const dtSec = Math.min(0.25, (dt * 16.667) / 1000);
   try { rfLiveTick(now); } catch (e) {}
   // ۱) پردازش پالایشگاه‌ها
-  for (const fac of Object.values(gameState.facilities || {})) {
-    if (fac.type !== 'fuelrefinery') continue;
+  const _refs = [];
+  for (const id in gameState.facilities) { const f = gameState.facilities[id]; if (f.type === 'fuelrefinery') _refs.push(f); }
+  for (const fac of _refs) {
     const r = ensureRefinery(fac);
     if (r.processing) {
       r.tLeft -= dtSec;
@@ -27385,8 +27433,8 @@ function stepFuelSystem(now, dt) {
   }
   // ۲) دود فعال پالایشگاه (فقط هنگام فرآوری)
   if (typeof scene !== 'undefined' && scene && typeof animations !== 'undefined') {
-    for (const fac of Object.values(gameState.facilities || {})) {
-      if (fac.type !== 'fuelrefinery' || !fac.fuelRef || !fac.fuelRef.processing) continue;
+    for (const fac of _refs) {
+      if (!fac.fuelRef || !fac.fuelRef.processing) continue;
       const root = (typeof facMeshes !== 'undefined' && facMeshes[fac.id]) ? facMeshes[fac.id] : null;
       const chim = root && root.group && root.group.userData && root.group.userData.chimneys;
       if (!chim || !chim.length) continue;
@@ -40732,7 +40780,7 @@ try{
   };
   // بدنه: طول ≈ ۱۸ واحد (هم‌اندازهٔ مدل F-35 بازی)، دماغه در جهت +Z
   SU.make = function (preview) {
-    const root = new THREE.Group(), m = SU.tpl.clone(true), s = 15;
+    const root = new THREE.Group(), m = _keepClone(SU.tpl), s = 15;
     m.scale.setScalar(s); m.position.set(0, -0.15 * s, (-0.19) * s + 3.2); root.add(m);
     if (preview) root.userData = { fly: 1 };
     return root;
@@ -40793,7 +40841,7 @@ try{
   };
   const oldBuild = window.buildF35Model3D;
   window.buildF35Model3D = function (g, jb) {
-    if (F.tpl) { const m = F.tpl.clone(true); m.position.set(0, 0.2, 0.6); g.add(m); return; }
+    if (F.tpl) { const m = _keepClone(F.tpl); m.position.set(0, 0.2, 0.6); g.add(m); return; }
     F.load();                                          // اگر هنوز بارگذاری نشده، این بار مدل ساده نمایش داده می‌شود
     if (typeof oldBuild === 'function') oldBuild(g, jb);
   };
@@ -40845,7 +40893,7 @@ try{
       }).catch(e => { console.error('[tu160] model', e); T.loading = null; return null; });
   };
   T.make = function (preview) {
-    const root = new THREE.Group(); root.add(T.tpl.clone(true));
+    const root = new THREE.Group(); root.add(_keepClone(T.tpl));
     if (preview) root.userData = { fly: 1 };
     return root;
   };
@@ -40904,7 +40952,7 @@ try{
       }).catch(e => { console.error('[h20] model', e); T.loading = null; return null; });
   };
   T.make = function (preview) {
-    const root = new THREE.Group(); root.add(T.tpl.clone(true));
+    const root = new THREE.Group(); root.add(_keepClone(T.tpl));
     if (preview) root.userData = { fly: 1 };
     return root;
   };
@@ -40964,7 +41012,7 @@ try{
       }).catch(e => { console.error('[j36] model', e); T.loading = null; return null; });
   };
   T.make = function (preview) {
-    const root = new THREE.Group(); root.add(T.tpl.clone(true));
+    const root = new THREE.Group(); root.add(_keepClone(T.tpl));
     if (preview) root.userData = { fly: 1 };
     return root;
   };
@@ -41010,7 +41058,7 @@ try{
   };
   // ساخت یک نمونه: { root, piv } — piv همان لولای لانچر است (rotation.x)
   T.make = function (preview) {
-    const root = new THREE.Group(), S = new THREE.Group(), inner = T.tpl.clone(true);
+    const root = new THREE.Group(), S = new THREE.Group(), inner = _keepClone(T.tpl);
     S.scale.setScalar(K); S.position.set(T.off[0] * K, T.off[1] * K, T.off[2] * K); S.add(inner); root.add(S);
     let L = null; inner.traverse(o => { if (o.isMesh && o.name === 'launcher') L = o; });
     const piv = new THREE.Group();
@@ -44668,4 +44716,316 @@ window.PG = { openShop, owns: id => !!P.owned[id], celebrate, P: () => P, earn, 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 
+</script>
+
+<script id="perf-instancing">
+/* ===== رسم گروهی مدل‌های تکراری: ظاهر همان است، دستور رسم خیلی کمتر =====
+ * ۱) هندسه‌های یکسان (پایه‌ی تأسیسات هم‌رنگ، تانک هم‌نوع …) یک‌بار ساخته و مشترک می‌شوند.
+ * ۲) هر فریم، مش‌هایی که هندسه و ماده‌ی یکسان دارند با یک InstancedMesh رسم می‌شوند.
+ * مش‌های اصلی فقط در طول همان render کنار می‌روند و بلافاصله برمی‌گردند؛ لمس و منطق بازی تغییری نمی‌بیند. */
+(function () {
+  'use strict';
+  if (window.__inst || !window.THREE || !THREE.InstancedMesh || typeof scene === 'undefined' || typeof renderer === 'undefined' || typeof MB !== 'function') return;
+  const ST = window.__inst = { on: true, batches: 0, instances: 0, shared: 0 };
+
+  /* ---------- ۱) هندسه‌ی مشترک ---------- */
+  const geoCache = new Map(), CACHE_MAX = 1500;
+  const f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer);
+  function hashArr(a, h) { for (let i = 0; i < a.length; i++) { f32[0] = a[i]; h = Math.imul(h ^ u32[0], 16777619); } return h >>> 0; }
+  const mesh0 = MB.prototype.mesh;
+  MB.prototype.mesh = function (cast = true, mat) {
+    if (!this.p.length) { const e = mesh0.call(this, cast, mat); e.visible = false; return e; }   // خالی: چیزی برای رسم نیست
+    if (!window.__mbShare) return mesh0.call(this, cast, mat);
+    const vc = (mat || VC_MAT).vertexColors ? 1 : 0;
+    const key = vc + ':' + this.p.length + ':' + this.i.length + ':' + hashArr(this.p, 0x811c9dc5) + ':' + hashArr(this.c, 1000003) + ':' + hashArr(this.n, 77773) + ':' + hashArr(this.i, 31);
+    let g = geoCache.get(key);
+    if (g) {
+      ST.shared++;
+      THREE.MathUtils.generateUUID();   // بازی آنلاین: مصرف Math.random باید مثل ساختن هندسه‌ی تازه باشد تا هر دو گوشی یک دنیا بسازند
+      const m = new THREE.Mesh(g, mat || (window._bld ? VC_MAT_BLD : VC_MAT)); m.castShadow = cast; m.receiveShadow = true; return m;
+    }
+    const m = mesh0.call(this, cast, mat);
+    if (geoCache.size < CACHE_MAX) {
+      geoCache.set(key, m.geometry);
+      if (!_sharedGeoSet) _sharedGeoSet = new Set();
+      _sharedGeoSet.add(m.geometry);
+    }
+    return m;
+  };
+  /* هندسه و ماده‌ی ساده‌ی یکسان (پایه‌ها، مخزن‌ها، میله‌ها …) یکی می‌شوند تا بشود گروهی رسم‌شان کرد.
+   * ماده‌ای که بازی در طول زمان تغییرش می‌دهد (در userData نگه داشته شده یا شفاف است) دست نمی‌خورد. */
+  const canonGeo = new Map(), canonMat = new Map();
+  function geoKey(g) {
+    let k = '';
+    const names = Object.keys(g.attributes).sort();
+    for (const n of names) k += n + g.attributes[n].count + ':' + hashArr(g.attributes[n].array, 0x811c9dc5) + ':' + hashArr(g.attributes[n].array, 40503) + ';';
+    if (g.index) k += 'i' + g.index.count + ':' + hashArr(g.index.array, 0x811c9dc5) + ':' + hashArr(g.index.array, 40503);
+    return k;
+  }
+  function matKey(m) {
+    return [m.type, m.color ? m.color.getHex() : '', m.emissive ? m.emissive.getHex() : '', m.emissiveIntensity, m.roughness, m.metalness,
+      m.envMapIntensity, m.side, m.flatShading, m.vertexColors, m.blending, m.depthWrite, m.depthTest, m.fog, m.toneMapped, m.wireframe,
+      m.alphaTest, m.opacity, m.map ? m.map.uuid : '', m.emissiveMap ? m.emissiveMap.uuid : '', m.defines ? JSON.stringify(m.defines) : ''].join(',');
+  }
+  function liveRefs(root, type) {
+    const objs = new Set(), mats = new Set(), seen = new Set();
+    const walk = (v, d, key) => {
+      if (!v || typeof v !== 'object' || d > 5 || seen.has(v)) return;
+      seen.add(v);
+      if (v.isObject3D) { if (!(key === 'flame' && type === 'refinery')) v.traverse(o => objs.add(o)); return; }
+      if (v.isMaterial) { mats.add(v); return; }
+      if (v.isVector3 || v.isColor || v.isEuler || v.isTexture || v.isBufferGeometry) return;
+      for (const k in v) walk(v[k], d + 1, k);
+    };
+    root.traverse(o => walk(o.userData, 0, ''));
+    return { objs, mats };
+  }
+  function canon(root, type) {
+    if (!root || !root.isObject3D) return;
+    if (!_sharedGeoSet) _sharedGeoSet = new Set();
+    const live = liveRefs(root, type);
+    root.traverse(m => {
+      if (!m.isMesh || m.isInstancedMesh || m.isSkinnedMesh) return;
+      const g = m.geometry;
+      if (g && g.isBufferGeometry && !_sharedGeoSet.has(g) && g.attributes.position && g.attributes.position.count <= 2000 && !g.morphAttributes.position) {
+        const k = geoKey(g), c = canonGeo.get(k);
+        if (c) { if (c !== g) { m.geometry = c; g.dispose(); } }
+        else if (canonGeo.size < CACHE_MAX) { canonGeo.set(k, g); _sharedGeoSet.add(g); }
+      }
+      const mt = m.material;
+      if (!mt || Array.isArray(mt) || mt.transparent || mt.isShaderMaterial || mt.userData._shared || live.objs.has(m) || live.mats.has(mt)) return;
+      if (mt.__globeOBC || Object.prototype.hasOwnProperty.call(mt, 'customProgramCacheKey') || (_sharedMatSet && _sharedMatSet.has(mt))) return;
+      const k = matKey(mt), c = canonMat.get(k);
+      if (c) m.material = c;
+      else if (canonMat.size < CACHE_MAX) { canonMat.set(k, mt); mt.userData._shared = true; }
+    });
+  }
+  for (const [n, share] of [['buildFacility3D', true], ['buildPort3D', true], ['buildUnit3D', true], ['buildPier3D', true], ['buildCity3D', false]]) {
+    const f = window[n]; if (typeof f !== 'function') continue;
+    window[n] = function (a) {
+      const o = window.__mbShare; window.__mbShare = share;
+      try {
+        const r = f.apply(this, arguments);
+        try { canon(r, a && a.type); } catch (e) { console.warn('[inst] canon', e); }
+        return r;
+      } finally { window.__mbShare = o; }
+    };
+  }
+
+  /* ---------- ۲) رسم گروهی ---------- */
+  const HIDE_MASK = 1 << 31;                  // لایه‌ای که دوربین رسمش نمی‌کند
+  const STATIC_MATS = new Set([VC_MAT, VC_MAT_BLD, CITY_GLOW_MAT, IND_GLOW_MAT, BEACON_GLOW_MAT]);
+  const cache = new WeakMap();                // گروه موجودیت → فهرست مش‌ها
+  const batches = new Map(), proxies = new Map(), hidden = [];
+  const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  const frustum = new THREE.Frustum(), pmat = new THREE.Matrix4(), sph = new THREE.Sphere(), box = new THREE.Box3(), vA = new THREE.Vector3();
+  const NOOP = THREE.Object3D.prototype.onBeforeRender;
+  let frame = 0;
+
+  function okMat(mt) {
+    return !!mt && !Array.isArray(mt) && !mt.transparent && !mt.isShaderMaterial &&
+      (STATIC_MATS.has(mt) || mt.userData._shared === true || !!(_sharedMatSet && _sharedMatSet.has(mt)));
+  }
+  function okMesh(m) {
+    if (m.isInstancedMesh || m.isSkinnedMesh || m.renderOrder !== 0 || !m.frustumCulled) return false;
+    if (m.onBeforeRender !== NOOP || m.customDepthMaterial || m.layers.mask !== 1) return false;
+    const g = m.geometry;
+    if (!g || !g.isBufferGeometry || g.morphAttributes.position) return false;
+    return okMat(m.material) && m.matrixWorld.determinant() >= 0;
+  }
+  function scan(top) {
+    const list = [], lods = [];
+    top.traverse(o => { if (o.isLOD) lods.push(o); else if (o.isMesh && o !== top && okMesh(o)) list.push(o); });
+    let r = 40;
+    box.setFromObject(top);
+    if (!box.isEmpty()) r = Math.max(r, box.getCenter(vA).distanceTo(top.position) + box.getSize(vA).length() * 0.5);
+    return { list, lods, r, kids: top.children.length };
+  }
+
+  function copyMat(p, s) {
+    p.copy(s);
+    if (s.defines) p.defines = Object.assign({}, s.defines);
+    if (s.__globeOBC) p.__globeOBC = s.__globeOBC;
+    if (Object.prototype.hasOwnProperty.call(s, 'customProgramCacheKey')) p.customProgramCacheKey = s.customProgramCacheKey;
+    p.__sv = s.version; p.__obc = s.__globeOBC; p.needsUpdate = true;
+  }
+  function proxyFor(s) {
+    let p = proxies.get(s);
+    if (!p) { p = new s.constructor(); copyMat(p, s); proxies.set(s, p); }
+    return p;
+  }
+  function syncMat(p, s) {
+    if (p.__sv !== s.version || p.__obc !== s.__globeOBC) { copyMat(p, s); return; }
+    if (s.color) p.color.copy(s.color);
+    if (s.emissive) { p.emissive.copy(s.emissive); p.emissiveIntensity = s.emissiveIntensity; }
+    if (s.envMapIntensity !== undefined) p.envMapIntensity = s.envMapIntensity;
+    p.opacity = s.opacity; p.side = s.side; p.visible = s.visible;
+  }
+
+  function batchFor(m) {
+    const key = m.geometry.id + '|' + m.material.id + '|' + (m.castShadow ? 1 : 0) + (m.receiveShadow ? 1 : 0);
+    let b = batches.get(key);
+    if (!b) {
+      b = { key, g: m.geometry, src: m.material, mat: proxyFor(m.material), cast: m.castShadow, recv: m.receiveShadow, im: null, cap: 0, n: 0, count: -1, last: frame, items: [], dead: false };
+      batches.set(key, b);
+    }
+    return b;
+  }
+  function grow(b, n) {
+    const cap = Math.max(8, Math.ceil(n * 1.5));
+    if (b.im) { scene.remove(b.im); b.im.dispose(); }
+    const im = new THREE.InstancedMesh(b.g, b.mat, cap);
+    im.name = '__inst'; im.frustumCulled = false; im.matrixAutoUpdate = false;
+    im.castShadow = b.cast; im.receiveShadow = b.recv;
+    if (b.cast) im.customDepthMaterial = depthMat;
+    im.raycast = function () { };
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(im);
+    b.im = im; b.cap = cap; b.count = -1;
+  }
+  function restore() {
+    for (let i = 0; i < hidden.length; i++) hidden[i].layers.mask = 1;
+    hidden.length = 0;
+  }
+  function hideAll() { batches.forEach(b => { if (b.im) b.im.visible = false; }); if (pim) pim.visible = false; }
+
+  function collect(camera) {
+    restore();
+    frame++;
+    pmat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(pmat);
+    const bent = typeof GLB !== 'undefined' && GLB.b > 0.002;
+    for (const b of batches.values()) b.n = 0;
+    const groups = [facilityGroup, unitGroup, portGroup, cityGroup];
+    for (let gi = 0; gi < groups.length; gi++) {
+      const G = groups[gi];
+      if (!G.visible) continue;
+      const kids = G.children;
+      for (let i = 0; i < kids.length; i++) {
+        const top = kids[i];
+        if (!top.visible) continue;
+        let e = cache.get(top);
+        if (!e || e.kids !== top.children.length || (frame + top.id) % 180 === 0) cache.set(top, e = scan(top));
+        const list = e.list;
+        if (!list.length) continue;
+        // بیرون از دید: کاری نمی‌کنیم؛ خود three مش‌های اصلی را حذف می‌کند
+        sph.center.copy(top.position); sph.radius = e.r;
+        if (bent) {
+          GLB.bend(sph.center); sph.radius = e.r * 1.4 + 8;
+          if (GLB.b >= 0.75 && !GLB.facing(sph.center, sph.radius)) continue;
+        }
+        if (!frustum.intersectsSphere(sph)) continue;
+        for (let k = 0; k < e.lods.length; k++) if (e.lods[k].autoUpdate) e.lods[k].update(camera);
+        for (let j = 0; j < list.length; j++) {
+          const m = list[j];
+          let o = m;
+          while (o !== top && o !== null && o.visible) o = o.parent;
+          if (o !== top) continue;                       // پنهان یا جدا شده
+          const mt = m.material;
+          if (mt.transparent || !mt.visible || m.layers.mask !== 1) continue;
+          let b = m.__batch;
+          if (!b || b.dead || b.g !== m.geometry || b.src !== mt || b.cast !== m.castShadow || b.recv !== m.receiveShadow) {
+            if (!okMat(mt)) continue;
+            b = m.__batch = batchFor(m);
+          }
+          b.items[b.n++] = m;
+        }
+      }
+    }
+    // مبدأ نزدیک دوربین: دقت عددی مثل رسم معمولی می‌ماند (بدون لرزش سطوح هم‌صفحه)
+    const ox = Math.round(camTarget.x / 512) * 512, oz = Math.round(camTarget.z / 512) * 512;
+    let nb = 0, ni = 0;
+    for (const b of batches.values()) {
+      const n = b.n;
+      if (n < 2) {                                      // تکی‌ها همان رسم معمولی
+        if (b.im) b.im.visible = false;
+        b.items.length = 0;
+        if (n === 0 && frame - b.last > 240) { if (b.im) { scene.remove(b.im); b.im.dispose(); } b.dead = true; batches.delete(b.key); }
+        continue;
+      }
+      b.last = frame;
+      if (!b.im || n > b.cap) grow(b, n);
+      syncMat(b.mat, b.src);
+      b.im.matrix.makeTranslation(ox, 0, oz); b.im.matrixWorld.copy(b.im.matrix);
+      const at = b.im.instanceMatrix, a = at.array;
+      let dirty = b.count !== n;
+      for (let i = 0; i < n; i++) {
+        const m = b.items[i], el = m.matrixWorld.elements, off = i * 16;
+        for (let k = 0; k < 16; k++) { const v = Math.fround(k === 12 ? el[k] - ox : k === 14 ? el[k] - oz : el[k]); if (a[off + k] !== v) { a[off + k] = v; dirty = true; } }
+        m.layers.mask = HIDE_MASK; hidden.push(m);
+      }
+      if (dirty) { at.updateRange.offset = 0; at.updateRange.count = n * 16; at.needsUpdate = true; b.count = n; }
+      b.im.count = n; b.im.visible = true;
+      b.items.length = 0;
+      nb++; ni += n;
+    }
+    ST.batches = nb; ST.instances = ni;
+    collectPuffs(camera, ox, oz);
+  }
+
+  /* ---------- ۳) دود و پف‌ها: همه در یک دستور رسم (رنگ و شفافیت هر پف جدا می‌ماند) ---------- */
+  let pim = null, pcap = 0;
+  const puffs = [];
+  const puffMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
+  puffMat.onBeforeCompile = sh => {
+    sh.vertexShader = 'attribute vec4 aCol; varying vec4 vCol;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCol = aCol;');
+    sh.fragmentShader = 'varying vec4 vCol;\n' + sh.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( diffuse * vCol.rgb, opacity * vCol.a );');
+  };
+  puffMat.customProgramCacheKey = () => 'puffInst';
+  function growPuffs(n) {
+    pcap = Math.max(128, n * 2);
+    if (pim) { scene.remove(pim); pim.geometry.dispose(); pim.dispose(); }
+    const g = PUFF_GEO.clone();
+    const col = new THREE.InstancedBufferAttribute(new Float32Array(pcap * 4), 4);
+    col.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aCol', col);
+    pim = new THREE.InstancedMesh(g, puffMat, pcap);
+    pim.name = '__inst'; pim.frustumCulled = false; pim.matrixAutoUpdate = false; pim.raycast = function () { };
+    pim.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(pim);
+  }
+  function collectPuffs(camera, ox, oz) {
+    puffs.length = 0;
+    if (typeof fxGroup !== 'undefined' && fxGroup.visible && typeof PUFF_GEO !== 'undefined') {
+      const kids = fxGroup.children, cp = camera.position;
+      for (let i = 0; i < kids.length; i++) {
+        const m = kids[i];
+        if (m.geometry !== PUFF_GEO || !m.visible || m.layers.mask !== 1) continue;
+        const mt = m.material;
+        if (!mt || !mt.userData || mt.userData._fxPool !== 0 || !mt.visible) continue;
+        const e = m.matrixWorld.elements, dx = e[12] - cp.x, dy = e[13] - cp.y, dz = e[14] - cp.z;
+        m.__d = dx * dx + dy * dy + dz * dz;
+        puffs.push(m);
+      }
+    }
+    const n = puffs.length;
+    if (n < 4) { if (pim) pim.visible = false; return; }
+    puffs.sort((a, b) => b.__d - a.__d);          // دور به نزدیک، مثل رسم شفاف معمولی
+    if (!pim || n > pcap) growPuffs(n);
+    pim.matrix.makeTranslation(ox, 0, oz); pim.matrixWorld.copy(pim.matrix);
+    const am = pim.instanceMatrix, a = am.array, at = pim.geometry.attributes.aCol, c = at.array;
+    for (let i = 0; i < n; i++) {
+      const m = puffs[i], el = m.matrixWorld.elements, off = i * 16, mt = m.material;
+      for (let k = 0; k < 16; k++) a[off + k] = el[k];
+      a[off + 12] = el[12] - ox; a[off + 14] = el[14] - oz;
+      c[i * 4] = mt.color.r; c[i * 4 + 1] = mt.color.g; c[i * 4 + 2] = mt.color.b; c[i * 4 + 3] = mt.opacity;
+      m.layers.mask = HIDE_MASK; hidden.push(m);
+    }
+    am.updateRange.offset = 0; am.updateRange.count = n * 16; am.needsUpdate = true;
+    at.updateRange.offset = 0; at.updateRange.count = n * 4; at.needsUpdate = true;
+    pim.count = n; pim.visible = true;
+    puffs.length = 0;
+  }
+
+  // دستگاه بسیار قدیمی بدون instancing: رسم معمولی (بقیه‌ی بهینه‌سازی‌ها فعال می‌مانند)
+  if (!renderer.capabilities.isWebGL2 && !renderer.extensions.has('ANGLE_instanced_arrays')) { ST.on = false; return; }
+
+  const before0 = scene.onBeforeRender, after0 = scene.onAfterRender;
+  scene.onBeforeRender = function (r, s, cam) {
+    before0.apply(this, arguments);
+    if (cam !== perspCamera || !ST.on) { restore(); hideAll(); return; }
+    try { collect(cam); }
+    catch (e) { ST.on = false; restore(); hideAll(); console.error('[inst]', e); }
+  };
+  scene.onAfterRender = function () { restore(); after0.apply(this, arguments); };
+})();
 </script>
