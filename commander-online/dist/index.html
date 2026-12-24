@@ -7138,8 +7138,8 @@ body.turn-busy #endTurnBtn{opacity:.75;pointer-events:none}
         var el = document.getElementById('bootLoading');
         setTimeout(function () {
           el.style.opacity = '0';
-          setTimeout(function () { el.classList.add('hidden'); }, 500);
-        }, 350);
+          setTimeout(function () { el.classList.add('hidden'); }, 260);
+        }, 60);
       };
     })();
   </script>
@@ -8841,15 +8841,20 @@ function ensureStartingBases(g) {
   // هر کشور یک پایگاه نظامی اولیهٔ رایگان کنار پایتخت دارد (تا نیروسازی ممکن باشد)
   if (!g || !g.countries || !g.facilities || !g.hexes) return;
   const idOf = () => { g.nextFacId = g.nextFacId || (Object.keys(g.facilities).length + 1); return 'fac_' + (g.nextFacId++); };
+  const cityBy = new Map(), hasPlant = new Set(); let hexBy = null;
+  const group = (m, k, v) => { let a = m.get(k); if (!a) m.set(k, a = []); a.push(v); };
+  for (const c of Object.values(g.cities)) group(cityBy, c.owner, c);
+  for (const f of Object.values(g.facilities)) if (f.type === 'milplant') hasPlant.add(f.owner);
   for (const co of Object.values(g.countries)) {
     if (!co || co.eliminated) continue;
-    const cities = Object.values(g.cities).filter(c => c.owner === co.id);
-    if (!cities.length) continue;
-    if (Object.values(g.facilities).some(f => f.owner === co.id && f.type === 'milplant')) continue;
+    const cities = cityBy.get(co.id);
+    if (!cities) continue;
+    if (hasPlant.has(co.id)) continue;
     const cap = cities.find(c => c.capital) || cities[0];
     let best = null, bd = 1e9;
-    for (const h of Object.values(g.hexes)) {
-      if (h.owner !== co.id || h.isSea || h.cityId || h.facilityId || h.portId || h.unitId) continue;
+    if (!hexBy) { hexBy = new Map(); for (const h of Object.values(g.hexes)) group(hexBy, h.owner, h); }
+    for (const h of hexBy.get(co.id) || []) {
+      if (h.isSea || h.cityId || h.facilityId || h.portId || h.unitId) continue;
       const d = Math.abs(h.q - cap.q) + Math.abs(h.r - cap.r);
       if (d < bd) { bd = d; best = h; }
     }
@@ -10284,11 +10289,13 @@ function startNewGameCore() {
   const diplomacy = {}; // key: "A_B" (sorted) -> { status: 'PEACE'|'WAR'|'TRUCE', tension: 0..100, truceTurns: 0 }
   const cStartSizes = {};
 
+  const _ownCount = {};   // یک‌بار شمردن خانه‌ها به‌جای پیمایش کل نقشه برای هر کشور
+  for (const h of Object.values(world.hexes)) _ownCount[h.owner] = (_ownCount[h.owner] || 0) + 1;
   for (const [cid, cDef] of Object.entries(COUNTRIES_DATA)) {
     const isHardAI = difficulty === 'hard' && cid !== chosenStartCountry;
     const resMult = isHardAI ? 1.15 : 1.0;
     // ذخایر نفت شروع: متناسب با وسعت کشور (کوچک‌ترین = ۲۰۰، بزرگ‌ترین = ۱٬۰۰۰ بشکه)
-    const cSizeH = Object.values(world.hexes).filter(h => h.owner === cid).length;
+    const cSizeH = _ownCount[cid] || 0;
     cStartSizes[cid] = cSizeH;
     countries[cid] = {
       ...cDef,
@@ -15625,6 +15632,7 @@ const _hiDpiTouch = ((('ontouchstart' in window) || (navigator.maxTouchPoints > 
 const renderer = new THREE.WebGLRenderer({ canvas, alpha: false, depth: true, antialias: GFX.p.aa, powerPreference: 'high-performance', stencil: false, failIfMajorPerformanceCaveat: false });  // زمینهٔ صحنه مات است؛ context بهینهٔ GPU بدون حذف جلوه‌ها
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, GFX.p.dpr));
 renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.debug.checkShaderErrors = false;   // انتظارِ هم‌زمان برای گزارش خطای شیدر حذف شد
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false; // به‌روزرسانی سایه از داخل renderLoop کنترل می‌شود
@@ -35289,6 +35297,45 @@ body.gfx-low .fx-stagger>*,body.gfx-low .fx-stagger #panelBody>*{animation:none!
 <script id="btn-fx-upgrade-js">
 (function(){ 'use strict'; if(window.__btnFxUpgrade) return; window.__btnFxUpgrade=true;
   try{ document.body.classList.add('fx-nosharp'); }catch(e){} })();
+</script>
+<style id="ux-motion">
+/* انیمیشن‌های نرم رابط کاربری: فقط transform و opacity تا بازی لگ نشود */
+#bootLoading{transition:opacity .25s linear!important}
+button,.btn,.tab-btn,.su-opt,.zoom-btn,.tbp-filter,.country-item,.mm-card{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:not(.whx-ct *),.btn,.tab-btn,.su-opt,.zoom-btn,.tbp-filter,.country-item,.mm-card{
+  transition:transform .32s cubic-bezier(.34,1.56,.64,1),opacity .15s linear!important}
+button:active:not(:disabled),.btn:active:not(:disabled),.tab-btn:active,.su-opt:active,.zoom-btn:active,.tbp-filter:active{
+  transform:scale(.92)!important;opacity:.85;transition-duration:.06s!important}
+.country-item:active,.mm-card:active{transform:scale(.97)!important;transition-duration:.06s!important}
+@keyframes uxPop{from{opacity:0;transform:translateY(22px) scale(.93)}to{opacity:1;transform:none}}
+@keyframes uxClose{to{opacity:0;transform:translateY(12px) scale(.96)}}
+@keyframes uxUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.modal-backdrop{animation:mFade .18s ease-out both!important}
+.modal-backdrop .modal-box{animation:uxPop .28s cubic-bezier(.22,1.2,.36,1) backwards!important}
+.modal-backdrop.fx-closing{animation:mOut .1s ease-in forwards!important}
+.modal-backdrop.fx-closing .modal-box{animation:uxClose .1s ease-in forwards!important}
+#bottomPanel{transition:transform .32s cubic-bezier(.22,1,.36,1)!important}
+#bottomPanel.ux-enter #panelBody>*:nth-child(-n+8){animation:uxUp .26s cubic-bezier(.22,1,.36,1) backwards!important}
+#bottomPanel.ux-enter #panelBody>*:nth-child(2){animation-delay:.025s!important}
+#bottomPanel.ux-enter #panelBody>*:nth-child(3){animation-delay:.05s!important}
+#bottomPanel.ux-enter #panelBody>*:nth-child(4){animation-delay:.075s!important}
+#bottomPanel.ux-enter #panelBody>*:nth-child(n+5){animation-delay:.1s!important}
+@media(prefers-reduced-motion:reduce){
+  .modal-backdrop,.modal-backdrop .modal-box,#bottomPanel #panelBody>*{animation:none!important}
+  button,.btn,#bottomPanel{transition:none!important}
+}
+</style>
+<script id="ux-motion-js">
+(function () {
+  const p = document.getElementById('bottomPanel'); if (!p) return;
+  let was = p.classList.contains('open'), t = 0;
+  new MutationObserver(() => {
+    const open = p.classList.contains('open'); if (open === was) return; was = open;
+    clearTimeout(t);
+    p.classList.toggle('ux-enter', open);   // فقط هنگام باز شدن؛ به‌روزرسانی محتوا دوباره انیمیشن ندارد
+    if (open) t = setTimeout(() => p.classList.remove('ux-enter'), 450);
+  }).observe(p, { attributes: true, attributeFilter: ['class'] });
+})();
 </script>
 
 <!-- ═══════════ سناریوی جنگ جهانی سوم: فرماندهی بلوک ═══════════ -->
