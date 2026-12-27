@@ -20,6 +20,8 @@ jobs:
           A=android/app/src/main/assets; mkdir -p $A
           cp commander-online/dist/index.html commander-online/dist/three.min.js $A/
           cp -r commander-online/dist/models $A/
+          cp -r commander-online/dist/textures $A/
+          rm -f $A/models/*-data.js   # فقط پشتیبانِ حالت file:// است؛ در اپ لازم نیست و حجم را زیاد می‌کند
       - name: Decode keystore (if secrets are set)
         env: { KS_B64: '${{ secrets.KEYSTORE_BASE64 }}' }
         run: |

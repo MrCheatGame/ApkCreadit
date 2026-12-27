@@ -142,7 +142,7 @@ export async function route(req, env, url, ctx) {
   if (m === 'GET' && (mt = p.match(/^\/api\/shop\/country\/([A-Z]{3})$/))) {
     const { COUNTRY_MAP, UNITS } = await cat();
     const c = COUNTRY_MAP[mt[1]]; if (!c) throw new ApiError(404, 'not_found');
-    return J({ country: c, abilities: ability(c), units: Object.values(UNITS).filter(u => u.only === c.id), general_units: Object.values(UNITS).filter(u => !u.only) });
+    return J({ country: c, abilities: ability(c), units: Object.values(UNITS).filter(u => u.only === c.id || u.countries?.includes(c.id)), general_units: Object.values(UNITS).filter(u => !u.only && !u.countries) });
   }
   if (m === 'POST' && p === '/api/shop/purchase') {
     const b = await body(req);
@@ -164,6 +164,7 @@ export async function route(req, env, url, ctx) {
       const u = UNITS[uid]; if (!u) throw new ApiError(400, 'bad_unit');
       if (owned.has(itemKey('unit', uid))) throw new ApiError(409, 'already_owned', `${u.name} را قبلاً خریده‌اید`);
       if (u.only) { const hasC = owned.has(itemKey('country', u.only)) || (ctry && ctry.id === u.only) || COUNTRY_MAP[u.only]?.free; if (!hasC) throw new ApiError(400, 'need_country', `برای ${u.name} ابتدا باید کشور ${COUNTRY_MAP[u.only].name} را داشته باشید`); }
+      if (u.countries && !u.countries.some(k => owned.has(itemKey('country', k)) || (ctry && ctry.id === k) || COUNTRY_MAP[k]?.free)) throw new ApiError(400, 'need_country', `برای ${u.name} ابتدا باید ${u.countries.map(k => COUNTRY_MAP[k]?.name || k).join(' یا ')} را داشته باشید`);
       items.push(itemKey('unit', uid)); total += u.price; lines.push(u.name);
     }
     await purchase(db, me.id, total, 'خرید: ' + lines.join('، '), `buy:${me.id}:${idem}`, items, { items, total });
@@ -375,6 +376,8 @@ export async function route(req, env, url, ctx) {
     if (targets.length) await db.batch(targets.map(x => db.prepare('INSERT OR REPLACE INTO lobby_invites(lobby_id,to_id,from_id,created_at) VALUES(?,?,?,?)').bind(lid, x, me.id, t)));
     return J({ invited: targets.length });
   }
+  // نسخهٔ قدیمی برنامه با قوانین نوبت تیمی سازگار نیست
+  if ((p === '/api/mm/ws' || /^\/api\/(lobby|match)\/[\w-]+\/ws$/.test(p)) && !(Number(url.searchParams.get('v')) >= CFG.PROTO)) throw new ApiError(426, 'update_required', 'برای بازی آنلاین، برنامه را به‌روزرسانی کنید');
   if (p.startsWith('/api/lobby/') && (mt = p.match(/^\/api\/lobby\/([\w-]{6,20})\/ws$/))) {
     if (req.headers.get('upgrade') !== 'websocket') throw new ApiError(426, 'upgrade_required');
     const lid = mt[1];

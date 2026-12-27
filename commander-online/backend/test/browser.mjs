@@ -5,7 +5,7 @@ const { server, env, rooms } = await start(8799, { IAP_ENABLED: '0' });
 const URL0 = 'http://localhost:8799/';
 const b = await chromium.launch(); let fails = 0;
 const step = async (n, f) => { try { await f(); console.log('  ✓', n); } catch (e) { fails++; console.log('  ✗', n, '\n    ', String(e.stack || e).split('\n').slice(0, 5).join('\n     ')); } };
-const mkPage = async (name) => { const ctx = await b.newContext({ viewport: { width: 400, height: 820 }, locale: 'fa-IR' }); const p = await ctx.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => console.log('   [pageerror ' + name + ']', e.message)); p.on('console', m => { if (m.type() === 'error') console.log('   [console ' + name + ']', m.text().slice(0, 160)); }); await p.goto(URL0); return p; };
+const mkPage = async (name) => { const ctx = await b.newContext({ viewport: { width: 400, height: 820 }, locale: 'fa-IR' }); await ctx.addInitScript(u => { window.ONLINE_API_BASE = u; }, URL0.slice(0, -1)); const p = await ctx.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => console.log('   [pageerror ' + name + ']', e.message)); p.on('console', m => { if (m.type() === 'error') console.log('   [console ' + name + ']', m.text().slice(0, 160)); }); await p.goto(URL0); return p; };
 const A = await mkPage('A'), B = await mkPage('B');
 const txt = async (p, sel) => (await p.locator(sel).first().innerText()).trim();
 const create = async (p, d, u) => { await p.click('#mmOnline'); await p.fill('#fDisplay', d); await p.fill('#fUser', u); await p.fill('#fPass', 'secret12'); await p.waitForSelector('#hDisplay.ok'); await p.waitForSelector('#hUser.ok'); await p.click('#bCreate'); await p.waitForSelector('#coinVal'); };
@@ -58,16 +58,16 @@ await step('چت: نام و کشور حریف و هم‌تیمی بالای چت
   await A.click('#chFab'); await A.waitForSelector('#chPl .chp.en'); const en = await A.locator('#chPl .chp.en').innerText(); assert.ok(/حریف/.test(en) && en.trim().length > 8, en);
   assert.equal(await A.locator('#chPl .chp.me').count(), 1); await A.screenshot({ path: '/home/claude/out/shot-chat-players.png' }); await A.click('#chX');
 });
-await step('نوبت‌ها: فقط نوبت‌دار فعال؛ وضعیت بازی با نوبت جابجا می‌شود', async () => {
-  await A.click('[data-a=ack]'); await B.click('[data-a=ack]'); await A.waitForSelector('#onlHud.on', { timeout: 8000 }); await B.waitForSelector('#onlHud.on');
-  const mineA = await A.locator('#onlHud').innerText(); const first = mineA.includes('نوبت شما') ? [A, B] : [B, A]; const [P1, P2] = first;
-  assert.ok(await P2.locator('#onlBlock.on').count()); assert.ok(!(await P1.locator('#onlBlock.on').count()));
+await step('نوبت‌ها: فقط نوبت‌دار فعال، حریف زنده تماشا می‌کند؛ وضعیت و امتیاز با نوبت جابجا می‌شود', async () => {
+  await A.click('[data-a=ack]'); await B.click('[data-a=ack]'); await A.waitForSelector('#onlBar.on', { timeout: 8000 }); await B.waitForSelector('#onlBar.on');
+  const first = (await A.locator('#onlHud').innerText()).includes('نوبت شما') ? [A, B] : [B, A]; const [P1, P2] = first;
+  await P2.waitForSelector('#onlBar .live'); assert.equal(await P2.locator('#onlBar [data-t=ready]').count(), 0);
   await P1.evaluate(() => { gameState.mark = 'P1-moved'; gameState.cities.c_rom.owner = gameState.playerCountry; });
-  await P1.click('[data-a=skip]'); await P2.waitForFunction(() => gameState && gameState.mark === 'P1-moved', null, { timeout: 8000 });   // وضعیت P1 به P2 رسید
-  await P2.waitForFunction(() => !document.getElementById('onlBlock').classList.contains('on'), null, { timeout: 5000 });
+  await P2.waitForFunction(() => gameState.mark === 'P1-moved', null, { timeout: 8000 });   // تماشای زنده
+  await P1.click('#onlBar [data-t=ready]');
+  await P2.waitForSelector('#onlBar [data-t=ready]', { timeout: 20000 });
   assert.equal(await P2.evaluate(() => gameState.playerCountry), await P2.evaluate(() => window.__onlM.myCountry));
-  const log = await P2.evaluate(() => gameState.log); assert.equal(log.length, 1); assert.ok(rooms.size === 1);
-  const S = [...rooms.values()][0].S; assert.equal(S.cities.c_rom, S.players[S.order[0]].country);   // امتیاز شهر در سرور ثبت شد
+  const S = [...rooms.values()][0].S; assert.equal(S.turnNo, 2); assert.equal(S.cities.c_rom, await P1.evaluate(() => window.__onlM.myCountry)); assert.ok(S.points.some(x => x > 0));
   sa = P1;
 });
 await step('پایان بازی (تسلیم): نتیجه، جایزه ۱۰۰ سکه، آمار برد/باخت در دیتابیس', async () => {
@@ -80,7 +80,7 @@ await step('پایان بازی (تسلیم): نتیجه، جایزه ۱۰۰ س�
   await winner.click('[data-a=afterMatch]'); await winner.waitForSelector('#coinVal'); assert.equal(await txt(winner, '#coinVal'), w.coins.toLocaleString('fa-IR'));
 });
 await step('دوباره ورود: همه چیز از دیتابیس برمی‌گردد (موجودی، خریدها، برد/باخت)', async () => {
-  const ctx = await b.newContext({ viewport: { width: 400, height: 820 }, locale: 'fa-IR' }); const p = await ctx.newPage(); await p.goto(URL0); await p.click('#mmOnline'); await p.click('[data-a=authTab][data-t=login]'); await p.fill('#fUser', 'sardar_1'); await p.fill('#fPass', 'secret12'); await p.click('[data-a=doLogin]'); await p.waitForSelector('#coinVal');
+  const ctx = await b.newContext({ viewport: { width: 400, height: 820 }, locale: 'fa-IR' }); await ctx.addInitScript(u => { window.ONLINE_API_BASE = u; }, URL0.slice(0, -1)); const p = await ctx.newPage(); await p.goto(URL0); await p.click('#mmOnline'); await p.click('[data-a=authTab][data-t=login]'); await p.fill('#fUser', 'sardar_1'); await p.fill('#fPass', 'secret12'); await p.click('[data-a=doLogin]'); await p.waitForSelector('#coinVal');
   const exp = env.DB.raw.prepare("SELECT coins,wins,losses FROM accounts WHERE username='sardar_1'").get(); assert.equal(await txt(p, '#coinVal'), exp.coins.toLocaleString('fa-IR'));
   await p.click('.burger'); await p.click('.drawer [data-to=account]'); await p.waitForSelector('#uidTxt'); const html = await p.content(); assert.ok(html.includes(exp.wins.toLocaleString('fa-IR'))); assert.equal(env.DB.raw.prepare("SELECT COUNT(*) n FROM owned_items").get().n, 2);
 });

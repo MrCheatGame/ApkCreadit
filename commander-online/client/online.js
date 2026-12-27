@@ -7,6 +7,7 @@ if (window.__onl) return; window.__onl = 1;
 const API = (window.ONLINE_API_BASE || 'https://test-server.invalid' /* نسخهٔ تست: به سرور اصلی وصل نمی‌شود */).replace(/\/$/, '');
 const RATE_PKG = window.ONLINE_APP_PACKAGE || 'ir.farmande_word';   // شناسهٔ بستهٔ برنامه در مایکت
 const RATE_URL = window.ONLINE_RATE_URL || '';
+  const PROTO = 2; // نسخهٔ پروتکل بازی آنلاین (نوبت تیمی)
 // باز کردن لینک myket:// از داخل iframe پنهان: اگر WebView لینک را نشناخت، صفحهٔ بازی با خطا عوض نمی‌شود
 function openMyket(path) {
   try { const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;opacity:0;pointer-events:none'; f.src = 'myket://' + path; document.body.appendChild(f); setTimeout(() => f.remove(), 2500); } catch {}
@@ -53,7 +54,7 @@ async function api(method, path, body) {
   if (!r.ok) { if (r.status === 401 && S.me) { logoutLocal(); } throw Object.assign(new Error(j.message || 'خطا'), { code: j.error || 'error', status: r.status }); }
   return j;
 }
-const wsUrl = path => { const base = API || location.origin; return base.replace(/^http/, 'ws') + path + (path.includes('?') ? '&' : '?') + 't=' + encodeURIComponent(S.token); };
+const wsUrl = path => { const base = API || location.origin; return base.replace(/^http/, 'ws') + path + (path.includes('?') ? '&' : '?') + 't=' + encodeURIComponent(S.token) + '&v=' + PROTO; };
 function toast(msg, kind = '') { if (!root) return; const t = document.createElement('div'); t.className = 'toast ' + kind; t.textContent = msg; root.appendChild(t); setTimeout(() => t.remove(), 3200); }
 const guard = fn => async (...a) => { try { return await fn(...a); } catch (e) { toast(e.message || 'خطا', 'bad'); } };
 
@@ -312,7 +313,7 @@ V.country = async function ({ id, tab = 'cart', units = null }) {
   const unitsAll = [...d.units, ...d.general_units], sel = u => cart.units.includes(u.id);
   const total = (buyC ? c.price : 0) + unitsAll.filter(sel).reduce((s, u) => s + u.price, 0);
   const canBuyUnit = u => !owns('unit:' + u.id);
-  const unitCard = u => `<div class="card" style="margin-bottom:9px"><div class="row"><span style="font-size:30px">${u.icon}</span><div class="grow"><b>${esc(u.name)}</b>${u.only ? ' <span class="badge b-gold">اختصاصی</span>' : ''}<div class="sub">${esc(u.desc)}</div></div></div><div class="row" style="margin-top:9px"><span class="badge b-gold"><i class="cn"></i> ${fa(u.price)}</span><span class="grow"></span>${owns('unit:' + u.id) ? '<span class="badge b-own">✔ دارید</span>' : `<button class="btn sm ${sel(u) ? 'red' : ''}" data-a="cartUnit" data-u="${u.id}">${sel(u) ? 'حذف از سبد' : '➕ افزودن به سبد'}</button>`}</div></div>`;
+  const unitCard = u => `<div class="card" style="margin-bottom:9px"><div class="row"><span style="font-size:30px">${u.icon}</span><div class="grow"><b>${esc(u.name)}</b>${u.only || u.countries ? ' <span class="badge b-gold">اختصاصی</span>' : ''}<div class="sub">${esc(u.desc)}</div></div></div><div class="row" style="margin-top:9px"><span class="badge b-gold"><i class="cn"></i> ${fa(u.price)}</span><span class="grow"></span>${owns('unit:' + u.id) ? '<span class="badge b-own">✔ دارید</span>' : `<button class="btn sm ${sel(u) ? 'red' : ''}" data-a="cartUnit" data-u="${u.id}">${sel(u) ? 'حذف از سبد' : '➕ افزودن به سبد'}</button>`}</div></div>`;
   let body = '';
   if (tab === 'cart') {
     const lines = []; if (buyC) lines.push(`<div class="item"><span>${c.flag}</span><span class="grow">کشور ${esc(c.name)}<div class="sub">قدرت ${fa(c.power)}</div></span><b><i class="cn"></i> ${fa(c.price)}</b></div>`);
@@ -638,12 +639,12 @@ function matchFound(opp, next, oppUid) {
 const M = { id: null, mode: null, ws: null, v: null, off: 0, tries: 0, haveVer: 0, snap: null, finished: false, myTurn: false, built: false, ending: false };
 window.__onlM = M;
 const nowS = () => Date.now() + M.off;
-function leaveMatchUi() { clearInterval(OM.koT); try { M.finished = true; chatSync(); M.ws && M.ws.close(); } catch {} M.ws = null; OM.active = false; const h = document.getElementById('onlHud'); h && h.classList.remove('on'); const b = document.getElementById('onlBlock'); b && b.classList.remove('on'); clearInterval(M.tick); }
+function leaveMatchUi() { clearInterval(OM.koT); try { M.finished = true; chatSync(); M.ws && M.ws.close(); } catch {} M.ws = null; OM.active = false; const h = document.getElementById('onlHud'); h && h.classList.remove('on'); const b = document.getElementById('onlBlock'); b && b.classList.remove('on'); clearInterval(M.tick); tpDrawBar(); document.body.classList.remove('onl-team', 'onl-watch'); }
 function connectMatch(id, mode) {
-  Object.assign(M, { id, mode, v: null, tries: 0, haveVer: 0, snap: null, finished: false, myTurn: false, built: false, ending: false }); S.played = true; chReset(); open();
+  Object.assign(M, { id, mode, v: null, tries: 0, haveVer: 0, snap: null, finished: false, myTurn: false, built: false, ending: false }); S.played = true; chReset(); tpReset(); open();
   function open() {
     const ws = new WebSocket(wsUrl(`/api/match/${id}/ws`)); M.ws = ws;
-    ws.onopen = () => { M.tries = 0; };
+    ws.onopen = () => { M.tries = 0; TP.fresh = false; TP.queue = []; };
     ws.onmessage = ev => { try { onMatchMsg(JSON.parse(ev.data)); } catch (e) { console.error('[onl] msg', e); } };
     ws.onclose = () => { if (!M.finished && M.ws === ws && M.tries++ < 40) setTimeout(open, 1500); else if (!M.finished && M.ws === ws) { toast('ارتباط با اتاق بازی قطع شد', 'bad'); home(); } };
   }
@@ -657,15 +658,20 @@ function applyOnlineCities(cities) {
 }
 function onMatchMsg(m) {
   switch (m.type) {
-    case 'state': if (!m.state) return; M.v = m.state; applyOnlineCities(m.state.cities); M.off = m.state.now - Date.now(); M.myUid = m.state.me.uid; M.myCountry = m.state.me.country; (m.state.chat || []).forEach(x => chatAdd(x, true)); routePhase(); break;
+    case 'state': if (!m.state) return; M.v = m.state; if (!(m.state.turn && m.state.turn.n === TP.n)) applyOnlineCities(m.state.cities); M.off = m.state.now - Date.now(); M.myUid = m.state.me.uid; M.myCountry = m.state.me.country; (m.state.chat || []).forEach(x => chatAdd(x, true)); routePhase(); break;
     case 'picked': M.v.taken[m.country] = m.uid; const p = M.v.players.find(x => x.uid === m.uid); if (p) p.country = m.country; if (m.uid === M.myUid) M.myCountry = m.country; if (M.v.phase === 'pick') renderPick(); break;
     case 'pick_error': toast(m.message || 'انتخاب ممکن نیست', 'bad'); renderPick(); break;
     case 'presence': { const p = M.v && M.v.players.find(x => x.uid === m.uid); if (p) p.connected = m.connected; break; }
     case 'phase': Object.assign(M.v, { phase: m.phase, deadline: m.deadline || M.v.deadline }); if (m.scores) M.v.scores = m.scores; if (m.cities) { M.v.cities = m.cities; applyOnlineCities(m.cities); } if (m.seed) M.v.seed = m.seed; if (m.players) { M.v.players = m.players; const me = m.players.find(x => x.uid === M.myUid); M.myCountry = me.country; }
-      if (m.phase === 'playing') { M.v.order = m.order; M.v.turn = m.turn; M.v.endsAt = m.endsAt; M.off = m.now - Date.now(); } routePhase(); break;
-    case 'turn': M.v.turn = m.turn; M.v.scores = m.scores; M.v.snapVer = m.snapVer; M.v.cities = m.cities || M.v.cities; M.off = m.now - Date.now(); applyOnlineCities(m.cities); onTurn(); break;
-    case 'snap_begin': M.snap = { ver: m.ver, total: m.total, parts: [] }; break;
-    case 'snap_chunk': if (M.snap && M.snap.ver === m.ver) { M.snap.parts[m.i] = m.data; if (M.snap.parts.filter(Boolean).length === M.snap.total) { const s = M.snap; M.snap = null; applySnapshot(s).then(() => { M.haveVer = s.ver; if (M.myTurn === 'waiting') beginMyTurn(); }).catch(e => { console.error('[onl] snapshot', e); toast('خطا در دریافت وضعیت بازی', 'bad'); }); } } break;
+      if (m.phase === 'playing') { M.v.points = m.points; M.v.turn = m.turn; M.v.endsAt = m.endsAt; M.off = m.now - Date.now(); } routePhase(); break;
+    case 'turn': M.v.turn = m.turn; M.v.scores = m.scores; M.v.points = m.points; M.v.snapVer = m.snapVer; M.v.cities = m.cities || M.v.cities; M.off = m.now - Date.now(); applyOnlineCities(m.cities); onTurn(); tpScoreToast(m.events); break;
+    case 'ready': if (M.v.turn && M.v.turn.n === m.turn) { M.v.turn.ready = m.ready; M.v.turn.need = m.need; tpDrawBar(); } break;
+    case 'ops': tpRemote(m); break;
+    case 'turn_closing': if (M.v.turn && M.v.turn.n === m.turn) tpClosing(); break;
+    case 'turn_commit': if (M.v.turn && M.v.turn.n === m.turn) tpCommit(m); break;
+    case 'markers': TP.markers = (m.markers || []).filter(x => MK[x.kind]); tpDrawBar(); break;
+    case 'snap_begin': M.snap = { ver: m.ver, total: m.total, parts: [] }; TP.loaded = false; break;
+    case 'snap_chunk': if (M.snap && M.snap.ver === m.ver) { M.snap.parts[m.i] = m.data; if (M.snap.parts.filter(Boolean).length === M.snap.total) { const s = M.snap; M.snap = null; applySnapshot(s).then(() => { M.haveVer = s.ver; if (OM.active) beginTurn(); }).catch(e => { console.error('[onl] snapshot', e); toast('خطا در دریافت وضعیت بازی', 'bad'); }); } } break;
     case 'chat': chatAdd(m); break;
     case 'muted': toast('🔇 چت شما توسط مدیریت موقتاً بسته شده است', 'bad'); break;
     case 'result': M.finished = true; showResult(m); break;
@@ -679,7 +685,6 @@ function matchTick() {
   if (v.phase === 'rules') set('mTimer', mmss(v.deadline - t));
   if (v.phase === 'playing' && v.turn) {
     const tl = v.turn.deadline - t, gl = v.endsAt - t; set('hGame', mmss(gl)); set('hTurn', mmss(tl), tl < 20000);
-    if (M.myTurn === true && tl <= 0 && !M.ending) { toast('زمان نوبت تمام شد'); window.endPlayerTurn && window.endPlayerTurn(); }
   }
 }
 function routePhase() {
@@ -688,7 +693,7 @@ function routePhase() {
   else if (v.phase === 'build') { show(); renderBuild(); }
   else if (v.phase === 'rules') { show(); renderRules(); }
   else if (v.phase === 'playing') { startPlaying(); }
-  else if (v.phase === 'finished') { M.finished = true; showResult({ winner: v.winner ?? null, scores: v.scores, reward: v.cfg ? 0 : 0, reason: 'done' }); }
+  else if (v.phase === 'finished') { M.finished = true; showResult({ winner: v.winner ?? null, scores: v.scores, points: v.points, reward: v.cfg ? 0 : 0, reason: 'done' }); }
 }
 const pname = u => (M.v.players.find(p => p.uid === u) || {}).name || '؟';
 function renderPick() {
@@ -716,8 +721,25 @@ function renderBuild() {
   }));
 }
 function renderRules() {
-  const R = [['⏱️', 'مدت کل بازی ۳۰ دقیقه است.'], ['🎯', `هر بازیکن در نوبت خود ${fa(M.v.cfg.turn / 60)} دقیقه وقت دارد؛ سپس نوبت حریف می‌شود.`], ['⏭️', 'اگر کارتان زودتر تمام شد، می‌توانید نوبت را رد کنید.'], ['🏙️', 'در پایان ۳۰ دقیقه، هر کس شهرهای بیشتری را تصرف کرده و خاک خود را گسترش داده باشد برنده است.'], ['🤖', 'بقیهٔ کشورها را هوش مصنوعیِ بسیار هوشمند و قدرتمند کنترل می‌کند.'], ['🏆', `جایزهٔ برد: ${fa(S.cat.cfg.reward[M.mode === 'team' ? 'team' : 'duel'])} سکه${M.mode === 'team' ? ' برای هر نفر' : ''}`]];
-  setScr(`<div class="scr"><div class="head"><h2>📜 قوانین بازی</h2><span style="margin-right:auto" class="timer" id="mTimer">00:12</span></div><div class="scroll"><div class="clist">${R.map(r => `<div class="rule"><i>${r[0]}</i><span>${r[1]}</span></div>`).join('')}</div><button class="btn grn wide" style="margin-top:16px" data-a="ack">متوجه شدم ✔</button></div></div>`);
+  const team = M.mode === 'team', p = M.v.scoreRules || { CITY: 10, CAPITAL: 15, RIVAL_BONUS: 5, FIRST_BLOOD: 10, ELIMINATE: 25, CONQUEST: 50 };
+  const rules = list => list.map(r => `<div class="rule"><i>${r[0]}</i><span>${r[1]}</span></div>`).join('');
+  const play = [['⏱️', 'مدت کل بازی ۳۰ دقیقه است.'],
+    team ? ['👥', `نوبت تیمی: هر چهار نفر تیم هم‌زمان بازی می‌کنند و روی هم ${fa(M.v.cfg.turn / 60)} دقیقه وقت دارند.`] : ['🎯', `هر بازیکن در نوبت خود ${fa(M.v.cfg.turn / 60)} دقیقه وقت دارد.`],
+    team ? ['✅', 'هر نفر با «آمادهٔ رد نوبت» یک تیک می‌زند؛ وقتی همهٔ تیک‌ها پر شد نوبت به تیم مقابل می‌رسد. تا قبل از آن می‌توانید آمادگی را لغو کنید.'] : ['⏭️', 'اگر کارتان زودتر تمام شد، می‌توانید نوبت را رد کنید.'],
+    ['🌍', 'دنیا (درآمد، هوش مصنوعی و آتش‌بس‌ها) با پایان هر نوبت یک قدم جلو می‌رود.'],
+    ['👁', 'در نوبت حریف حرکت‌هایش را زنده تماشا کنید و با «📍 برنامه‌ریزی» روی نقشه علامت بگذارید؛ علامت‌ها را فقط تیم خودتان می‌بیند.'],
+    ['🤖', 'بقیهٔ کشورها را هوش مصنوعی کنترل می‌کند.']];
+  const win = [['🏆', 'وقتی ۳۰ دقیقه تمام شود، تیم با امتیاز بیشتر برنده است. اگر امتیاز برابر بود، تعداد شهرها و بعد سطح شهرها تعیین‌کننده است.'],
+    ['💥', 'ضربهٔ فنی: اگر همهٔ شهرهای حریف را بگیرید، همان لحظه برنده‌اید.'],
+    ['🏳️', 'اگر همهٔ اعضای یک تیم تسلیم شوند یا قطع بمانند، تیم مقابل برنده است.'],
+    ['🏙️', `تصرف هر شهر: +${fa(p.CITY)} • از دست دادن هر شهر: −${fa(p.CITY)}`],
+    ['👑', `تصرف پایتخت: +${fa(p.CAPITAL)} • از دست دادن پایتخت: −${fa(p.CAPITAL)}`],
+    ['⚔️', `گرفتن شهر از تیم حریف: +${fa(p.RIVAL_BONUS)} اضافه`],
+    ['🩸', `اولین شهری که از حریف گرفته شود: +${fa(p.FIRST_BLOOD)}`],
+    ['💀', `حذف کامل یک کشور (گرفتن آخرین شهرش): +${fa(p.ELIMINATE)}`],
+    ['💥', `ضربهٔ فنی: +${fa(p.CONQUEST)}`],
+    ['🪙', `جایزهٔ برد: ${fa(S.cat.cfg.reward[team ? 'team' : 'duel'])} سکه${team ? ' برای هر نفر' : ''}`]];
+  setScr(`<div class="scr"><div class="head"><h2>📜 قوانین بازی</h2><span style="margin-right:auto" class="timer" id="mTimer">00:25</span></div><div class="scroll"><div class="clist">${rules(play)}</div><h3 style="margin:14px 0 8px">⭐ شرایط پیروزی و امتیازها</h3><div class="clist">${rules(win)}</div><button class="btn grn wide" style="margin-top:16px" data-a="ack">متوجه شدم ✔</button></div></div>`);
 }
 A.ack = d => { send({ type: 'ack' }); const b = document.querySelector('[data-a=ack]'); if (b) { b.disabled = true; b.textContent = 'منتظر بقیه بازیکنان…'; } };
 
@@ -798,6 +820,233 @@ function chatAdd(m, quiet) {
   else if (!quiet && m.uid !== M.myUid) { CH.unread++; chBadge(); const c = chCountry(m.country); toast(`${c ? c.flag : '💬'} ${m.name}: ${String(m.text).slice(0, 40)}`); }
 }
 
+/* ===================== همگام‌سازی نوبت تیمی (SYNC-CORE) ===================== */
+// هر بازیکن تغییرات خودش را نسبت به آخرین وضعیت مشترک (shadow) می‌فرستد: ['s',path,value] ، ['d',path] ، ['a',path,delta]
+const SY_SKIP = new Set(['playerCountry', 'newsFeed', 'unreadNewsCount', 'online', 'nextUnitId', 'nextFacId', 'nextShipId', 'turn', 'gid', 'difficulty']);
+const syObj = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+const syClone = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x));
+// جان و پول به صورت «مقدار تغییر» ارسال می‌شوند تا ضربهٔ دو هم‌تیمی روی یک هدف هر دو حساب شود
+const syAdditive = p => (p.length === 3 && p[2] === 'hp' && (p[0] === 'units' || p[0] === 'cities' || p[0] === 'ships')) || (p.length === 3 && p[0] === 'countries' && (p[2] === 'money' || p[2] === 'gear' || p[2] === 'energy'));
+function sySame(x, y) {
+  for (const f in y) if (x[f] !== y[f]) return false;
+  for (const f in x) if (!(f in y)) return false;
+  return true;
+}
+function syDiff(a, b, path = [], out = []) {
+  for (const k in b) {
+    if ((!path.length && SY_SKIP.has(k)) || k[0] === '_') continue;
+    const x = a[k], y = b[k]; if (x === y || typeof y === 'function') continue;
+    // مسیر سریع: ده‌ها هزار خانه و رکورد بدون تغییر، بدون ساختن آرایه و رشته رد می‌شوند
+    if (path.length === 1 && x !== null && y !== null && typeof x === 'object' && typeof y === 'object' && sySame(x, y)) continue;
+    const p = path.concat(k);
+    if (y === undefined) { if (x !== undefined) out.push(['d', p]); }
+    else if (syObj(x) && syObj(y)) syDiff(x, y, p, out);
+    else if (typeof x === 'number' && typeof y === 'number') { if (Object.is(x, y)) continue; out.push(syAdditive(p) && Number.isFinite(y - x) ? ['a', p, y - x] : ['s', p, y]); }
+    else { const j = JSON.stringify(y); if (JSON.stringify(x) !== j) out.push(['s', p, JSON.parse(j)]); }
+  }
+  for (const k in a) if (!(k in b) && !(!path.length && SY_SKIP.has(k)) && k[0] !== '_') out.push(['d', path.concat(k)]);
+  return out;
+}
+function syApply(state, ops) {
+  for (const [op, path, val] of ops) {
+    if (!Array.isArray(path) || !path.length || path.some(k => k === '__proto__' || k === 'constructor' || k === 'prototype')) continue;
+    let o = state; for (let i = 0; i < path.length - 1 && syObj(o); i++) o = Object.prototype.hasOwnProperty.call(o, path[i]) ? o[path[i]] : undefined;
+    if (!o || typeof o !== 'object') continue; // پدر حذف شده (مثلاً یگان نابودشده): دوباره ساخته نشود
+    const k = path[path.length - 1];
+    if (op === 'd') delete o[k];
+    else if (op === 'a') { if (typeof o[k] === 'number') o[k] += val; }
+    else o[k] = syClone(val);
+  }
+}
+// رفع تداخل‌های هم‌زمانی به شکل یکسان روی همهٔ گوشی‌ها
+function syFixup(gs, key, dirs) {
+  const units = gs.units || {}, hexes = gs.hexes || {};
+  for (const c of Object.values(gs.cities || {})) if (c.hp < 0) c.hp = 0;
+  const at = new Map();
+  for (const id of Object.keys(units).sort()) {
+    const u = units[id];
+    if (u.hp <= 0) { const h = hexes[key(u.q, u.r)]; if (h && h.unitId === id) h.unitId = null; delete units[id]; continue; }
+    const k = key(u.q, u.r);
+    if (!at.has(k)) { at.set(k, id); continue; }
+    const sea = !!(hexes[k] && hexes[k].isSea); // دو یگان در یک خانه: یگان دوم به خانهٔ خالی کناری می‌رود
+    for (const [dq, dr] of dirs) {
+      const nk = key(u.q + dq, u.r + dr), h = hexes[nk];
+      if (h && !!h.isSea === sea && !at.has(nk) && !(h.unitId && units[h.unitId] && h.unitId !== id)) { u.q += dq; u.r += dr; at.set(nk, id); break; }
+    }
+  }
+  for (const h of Object.values(hexes)) if (h.unitId && !units[h.unitId]) h.unitId = null;
+  for (const [k, id] of at) if (hexes[k]) hexes[k].unitId = id;
+}
+/* SYNC-CORE-END */
+
+/* ===================== نوبت تیمی، تماشای زنده و برنامه‌ریزی ===================== */
+const TP = {};
+function tpReset() { Object.assign(TP, { n: 0, loaded: false, shadow: null, queue: [], lastSeq: 0, fresh: false, base: {}, sentFlush: 0, committing: 0, begun: 0, koSent: 0, markers: [], mark: null, plan: false, feed: [], pings: [], follow: true, lastFollow: 0 }); }
+tpReset();
+const MK = { attack: ['⚔️', 'حمله', '#ef4444'], defend: ['🛡️', 'دفاع', '#3b82f6'], move: ['➡️', 'حرکت', '#22c55e'], watch: ['👁', 'مراقبت', '#f59e0b'] };
+const myP = () => M.v && M.v.players.find(p => p.uid === M.myUid);
+const tpActive = () => { const t = M.v && M.v.turn, me = myP(); return !!(t && me && t.side === me.side); };
+const tpWatching = () => OM.active && !tpActive();
+const tpReady = () => TP.loaded && typeof gameState !== 'undefined' && !!gameState;
+
+function tpEnsureUi() {
+  ensureHud(); if (document.getElementById('onlBar')) return;
+  const st = document.createElement('style');
+  st.textContent = `body.onl-team #endTurnBtn{display:none!important}body.onl-watch #bottomPanel{display:none!important}
+#onlBar{position:fixed;left:10px;bottom:10px;z-index:2147482000;direction:rtl;display:none;gap:6px;align-items:center;flex-wrap:wrap;max-width:min(96vw,460px);font-family:Tahoma,sans-serif}
+#onlBar.on{display:flex}body:has(#bottomPanel.open) #onlBar{display:none}body.onl-team #onlChat{bottom:128px}body:has(#onlPlan.on) #onlChat,body:has(#onlPal.on) #onlChat,body:has(#bottomPanel.open) #onlChat{display:none}#onlBar button,#onlPlan button{border:0;border-radius:12px;padding:10px 12px;font-family:inherit;font-weight:800;font-size:12.5px;color:#fff;background:rgba(15,23,42,.94);box-shadow:0 4px 12px rgba(0,0,0,.45);cursor:pointer}
+#onlBar button.go{background:#16a34a}#onlBar button.sel{outline:2px solid #fde68a}#onlBar .tk{display:inline-block;width:11px;height:11px;border-radius:3px;border:1.5px solid #fff;margin:0 1px;vertical-align:-1px}#onlBar .tk.on{background:#fde68a;border-color:#fde68a}
+#onlBar .live{background:rgba(127,29,29,.95);border-radius:12px;padding:9px 11px;color:#fff;font-weight:800;font-size:12px}
+#onlPal{display:none;gap:6px;width:100%;flex-wrap:wrap}#onlPal.on{display:flex}
+#onlPlan{position:fixed;left:10px;bottom:122px;z-index:2147482500;direction:rtl;display:none;flex-direction:column;gap:5px;width:min(84vw,300px);max-height:45vh;overflow:auto;padding:8px;border-radius:14px;background:rgba(8,13,24,.96);border:1px solid rgba(255,255,255,.2);font-family:Tahoma,sans-serif;color:#fff;font-size:12.5px}
+#onlPlan.on{display:flex}#onlPlan .it{display:flex;gap:6px;align-items:center}#onlPlan .it span{flex:1}#onlPlan button{padding:6px 9px}
+#onlFeed{position:fixed;right:8px;top:148px;z-index:2147480000;direction:rtl;display:flex;flex-direction:column;gap:4px;align-items:flex-start;pointer-events:none;font-family:Tahoma,sans-serif;max-width:72vw}
+#onlFeed div{background:rgba(8,13,24,.88);border-radius:10px;padding:5px 9px;color:#fff;font-size:11.5px;border-right:3px solid #38bdf8}#onlFeed div.en{border-color:#ef4444}
+#onlPins{position:fixed;inset:0;pointer-events:none;z-index:1000;overflow:hidden}
+.onl-pin{position:absolute;transform:translate(-50%,-100%);text-align:center;font:800 10px Tahoma,sans-serif;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap}
+.onl-pin i{display:grid;place-items:center;margin:auto;width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;font-style:normal;font-size:14px}.onl-pin i b{transform:rotate(45deg)}
+.onl-ping{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px solid #38bdf8;animation:onlPing 1s ease-out infinite}.onl-ping.en{border-color:#ef4444}
+@keyframes onlPing{from{transform:scale(.4);opacity:1}to{transform:scale(1.5);opacity:0}}`;
+  document.head.appendChild(st);
+  const mk = (id, html = '') => { const d = document.createElement('div'); d.id = id; d.innerHTML = html; document.body.appendChild(d); return d; };
+  mk('onlPins'); mk('onlFeed'); mk('onlPlan');
+  const bar = mk('onlBar');
+  const onTap = e => {
+    const b = e.target.closest('[data-t]'); if (!b) return; const a = b.dataset.t, v = b.dataset.v;
+    if (a === 'ready') { if (window.endPlayerTurn) window.endPlayerTurn(); }
+    else if (a === 'pal') { TP.pal = !TP.pal; if (!TP.pal) TP.mark = null; }
+    else if (a === 'kind') { TP.mark = TP.mark === v ? null : v; if (TP.mark) toast('روی نقشه بزنید تا علامت گذاشته شود'); }
+    else if (a === 'list') TP.plan = !TP.plan;
+    else if (a === 'follow') TP.follow = !TP.follow;
+    else if (a === 'go') { const m = TP.markers.find(x => x.id === v); if (m) focusCameraOnHex(m.q, m.r, 0.95); TP.plan = false; }
+    else if (a === 'del') send({ type: 'marker', act: 'del', id: v });
+    tpDrawBar();
+  };
+  bar.addEventListener('click', onTap); document.getElementById('onlPlan').addEventListener('click', onTap);
+  // در زمان تماشا فقط نقشه، زوم و رابط آنلاین کار می‌کند
+  document.addEventListener('click', e => {
+    if (!OM.active || !document.body.classList.contains('onl-watch')) return;
+    const t = e.target; if (t.tagName === 'CANVAS' || (t.closest && t.closest('#onlHud,#onlBar,#onlPlan,#onlChat,#onl,#onlBlock,[onclick*="Zoom"],[onclick*="center"]'))) return;
+    e.stopPropagation(); e.preventDefault();
+  }, true);
+  const orig = window.onHexClicked;
+  if (typeof orig === 'function') window.onHexClicked = function (q, r) {
+    if (OM.active && TP.mark) { send({ type: 'marker', act: 'add', kind: TP.mark, q, r }); TP.mark = null; tpDrawBar(); return; }
+    if (OM.active && (tpWatching() || (M.v.turn && M.v.turn.stage !== 'play'))) return;
+    return orig.apply(this, arguments);
+  };
+  const pinLoop = () => { if (OM.active) tpDrawPins(); requestAnimationFrame(pinLoop); };
+  requestAnimationFrame(pinLoop);
+  clearInterval(TP.iv); TP.iv = setInterval(() => tpFlush(), 900);
+}
+function tpDrawPins() {
+  const box = document.getElementById('onlPins'); if (!box || typeof _projFast !== 'function' || !tpReady()) return;
+  const now = Date.now(); TP.pings = TP.pings.filter(p => p.until > now);
+  const want = TP.markers.map(m => ({ key: m.id, q: m.q, r: m.r, html: `<div class="onl-pin"><div>${esc(m.name)}</div><i style="background:${MK[m.kind][2]}"><b>${MK[m.kind][0]}</b></i></div>` }))
+    .concat(TP.pings.map(p => ({ key: p.key, q: p.q, r: p.r, html: `<div class="onl-ping ${p.en ? 'en' : ''}"></div>` })));
+  const have = new Map([...box.children].map(c => [c.dataset.k, c]));
+  for (const w of want) {
+    let el = have.get(w.key); have.delete(w.key);
+    if (!el) { el = document.createElement('div'); el.dataset.k = w.key; el.style.position = 'absolute'; el.innerHTML = w.html; box.appendChild(el); }
+    const p = hexToPixel(w.q, w.r), sc = _projFast(p.x, getHexTopY(w.q, w.r) + 8, p.y);
+    el.style.display = sc ? '' : 'none'; if (sc) { el.style.left = sc.x + 'px'; el.style.top = sc.y + 'px'; }
+  }
+  for (const el of have.values()) el.remove();
+}
+function tpDrawBar() {
+  const bar = document.getElementById('onlBar'), t = M.v && M.v.turn; if (!bar) return;
+  document.body.classList.toggle('onl-team', !!OM.active);
+  document.body.classList.toggle('onl-watch', tpWatching());
+  bar.classList.toggle('on', !!OM.active && !!t);
+  const plan = document.getElementById('onlPlan'); plan.classList.toggle('on', !!OM.active && !!TP.plan);
+  if (!OM.active || !t) { document.getElementById('onlFeed').innerHTML = ''; document.getElementById('onlPins').innerHTML = ''; return; }
+  const me = myP(), mine = tpActive(), mates = M.v.players.filter(p => p.side === me.side && !p.forfeited);
+  let h = '';
+  if (mine) {
+    // برای هر عضو تیم یک تیک: بات‌ها و اعضای قطع‌شده از قبل آماده حساب می‌شوند
+    const ticks = mates.map(p => (t.ready || []).includes(p.uid) || !(t.need || []).includes(p.uid)), n = ticks.filter(Boolean).length, iAm = (t.ready || []).includes(M.myUid);
+    h = `<button data-t="ready" class="${iAm ? 'sel' : 'go'}" ${t.stage !== 'play' ? 'disabled' : ''}>${iAm ? '✅ آماده‌ام (لغو)' : mates.length > 1 ? '⏭ آمادهٔ رد نوبت' : '⏭ پایان نوبت'} ${mates.length > 1 ? ticks.map(x => `<span class="tk ${x ? 'on' : ''}"></span>`).join('') + ` ${fa(n)}/${fa(mates.length)}` : ''}</button>`;
+  } else h = `<span class="live">🔴 تماشای زندهٔ حریف</span><button data-t="follow" class="${TP.follow ? 'sel' : ''}">🎥 دنبال‌کردن</button>`;
+  h += `<button data-t="pal" class="${TP.pal ? 'sel' : ''}">📍 ${mine ? 'علامت' : 'برنامه‌ریزی'}</button><button data-t="list" class="${TP.plan ? 'sel' : ''}">📋 ${fa(TP.markers.length)}</button>`;
+  h += `<div id="onlPal" class="${TP.pal ? 'on' : ''}">${Object.entries(MK).map(([k, x]) => `<button data-t="kind" data-v="${k}" class="${TP.mark === k ? 'sel' : ''}">${x[0]} ${x[1]}</button>`).join('')}</div>`;
+  bar.innerHTML = h;
+  const cityNear = m => { try { const h2 = gameState.hexes[hexKey(m.q, m.r)], c = h2 && gameState.cities[h2.cityId || h2.provinceId]; return c ? c.name : 'نقشه'; } catch { return 'نقشه'; } };
+  plan.innerHTML = `<b>📋 نقشهٔ تیم</b>${TP.markers.length ? TP.markers.map(m => `<div class="it"><span>${MK[m.kind][0]} ${MK[m.kind][1]} — ${esc(cityNear(m))}<br><small>${esc(m.name)}</small></span><button data-t="go" data-v="${esc(m.id)}">📍</button><button data-t="del" data-v="${esc(m.id)}">✕</button></div>`).join('') : '<div>هنوز علامتی نیست. «📍» را بزنید، نوع را انتخاب کنید و روی نقشه لمس کنید. علامت‌ها را فقط تیم خودتان می‌بیند.</div>'}`;
+}
+
+/* ---------- خبر زنده از حرکت‌ها ---------- */
+function tpDescribe(ops, uid) {
+  const gs = gameState, who = M.v.players.find(p => p.uid === uid); if (!who) return;
+  const en = who.side !== myP().side, fl = id => (chCountry(id) || {}).flag || '🏳️', uname = u => (typeof LAND_UNIT_TYPES !== 'undefined' && LAND_UNIT_TYPES[u.type] || {}).name || 'یگان';
+  const out = new Map(), add = (k, text, q, r) => { if (!out.has(k)) out.set(k, { text, q, r, en }); };
+  const next = {}; for (const [o, p, val] of ops) if (p[0] === 'units' && p.length === 3 && o === 's' && (p[2] === 'q' || p[2] === 'r')) (next[p[1]] = next[p[1]] || {})[p[2]] = val;
+  for (const [o, p, val] of ops) {
+    const [root, id, f] = p;
+    if (root === 'units') {
+      const u = (p.length === 2 && o === 's') ? val : gs.units[id]; if (!u) continue;
+      if (p.length === 2 && o === 's') add('u' + id, `${fl(u.owner)} ${uname(u)} ساخته شد`, u.q, u.r);
+      else if (p.length === 2 && o === 'd') add('u' + id, `${fl(u.owner)} ${uname(u)} نابود شد 💥`, u.q, u.r);
+      else if (next[id]) add('u' + id, `${fl(u.owner)} ${uname(u)} حرکت کرد`, next[id].q ?? u.q, next[id].r ?? u.r);
+      else if (f === 'hp' && o === 'a' && val < 0) add('u' + id, `${fl(u.owner)} ${uname(u)} ضربه خورد`, u.q, u.r);
+    } else if (root === 'cities') {
+      const c = gs.cities[id]; if (!c) continue;
+      if (f === 'owner') add('c' + id, `${fl(val)} شهر ${c.name} را گرفت 🚩`, c.q, c.r);
+      else if (f === 'hp' && o === 'a' && val < 0) add('c' + id, `💥 به ${c.name} حمله شد`, c.q, c.r);
+    } else if (root === 'facilities' && p.length === 2 && o === 's' && val) add('f' + id, `${fl(val.owner)} سازه‌ای ساخت`, val.q, val.r);
+  }
+  return [...out.values()].slice(0, 6);
+}
+function tpShow(events) {
+  if (!events || !events.length) return;
+  const feed = document.getElementById('onlFeed'), now = Date.now();
+  for (const e of events) {
+    const d = document.createElement('div'); d.className = e.en ? 'en' : ''; d.textContent = e.text; feed.appendChild(d); setTimeout(() => d.remove(), 6000);
+    TP.pings.push({ key: 'p' + now + Math.random(), q: e.q, r: e.r, en: e.en, until: now + 3500 });
+  }
+  while (feed.children.length > 4) feed.firstChild.remove();
+  if (tpWatching() && TP.follow && now - TP.lastFollow > 2500) { TP.lastFollow = now; const e = events[events.length - 1]; try { focusCameraOnHex(e.q, e.r, 0.8); } catch {} }
+}
+
+/* ---------- ارسال و دریافت تغییرات ---------- */
+function tpFixup() { try { syFixup(gameState, hexKey, HEX_DIRS); } catch (e) { console.warn('[onl] fixup', e); } }
+function tpRefresh() { try { invalidateWarCache(); } catch {} try { markMapDirty(); updateHUD(); } catch {} }
+function tpFlush(full) {
+  if (!OM.active || !tpReady() || !TP.shadow || !tpActive() || (M.v.turn.stage !== 'play' && M.v.turn.stage !== 'closing')) return;
+  // ده‌ها هزار خانهٔ نقشه فقط وقتی مقایسه می‌شوند که یگان، شهر یا سازه‌ای تغییر کرده باشد (یا در ارسال آخر نوبت)
+  const { hexes: a, ...before } = TP.shadow, { hexes: b, ...after } = gameState;
+  const ops = syDiff(before, after);
+  if (full === true || ops.some(o => (o[1][0] === 'units' || o[1][0] === 'cities' || o[1][0] === 'facilities') && (o[1].length === 2 || ['q', 'r', 'owner'].includes(o[1][2])))) syDiff({ hexes: a }, { hexes: b }, [], ops);
+  if (!ops.length) return;
+  syApply(TP.shadow, ops);
+  // پیام‌ها زیر سقف اندازهٔ سرور تکه می‌شوند
+  let part = [], len = 0; const push = () => { if (part.length) send({ type: 'ops', turn: TP.n, ops: '[' + part.join(',') + ']' }); part = []; len = 0; };
+  for (const o of ops) { const j = JSON.stringify(o); if (j.length > 190000) { console.warn('[onl] op too big', o[1]); continue; } if (len + j.length > 180000) push(); part.push(j); len += j.length + 1; }
+  push();
+}
+function tpRemote(m) {
+  if (m.turn !== TP.n) return;
+  if (!tpReady()) { TP.queue.push(m); return; }
+  if (m.replay ? (!TP.fresh && (m.uid === M.myUid || m.seq <= TP.lastSeq)) : m.seq <= TP.lastSeq) return;
+  let ops; try { ops = JSON.parse(m.ops); } catch { return; }
+  tpFlush(); // اول تغییرات خودم ثبت شود
+  let ev; try { ev = m.replay ? null : tpDescribe(ops, m.uid); } catch (e) { console.warn(e); }
+  syApply(gameState, ops); if (TP.shadow) syApply(TP.shadow, ops);
+  TP.lastSeq = Math.max(TP.lastSeq, m.seq); tpFixup(); tpRefresh(); tpShow(ev);
+}
+// شناسه‌های تازه برای هر هم‌تیمی در بازهٔ جدا، تا دو یگان هم‌زمان یک شناسه نگیرند
+function tpCounters(slot) {
+  for (const [field, coll] of [['nextUnitId', 'units'], ['nextFacId', 'facilities'], ['nextShipId', 'ships']]) {
+    const key = TP.n + field; if (TP.base[key] === undefined) TP.base[key] = gameState[field] || 1;
+    const lo = TP.base[key] + slot * 10000; let next = lo;
+    for (const id of Object.keys(gameState[coll] || {})) { const x = +String(id).split('_')[1]; if (x >= next && x < lo + 10000) next = x + 1; }
+    gameState[field] = next;
+  }
+}
+function tpMaxCounters() {
+  for (const [field, coll] of [['nextUnitId', 'units'], ['nextFacId', 'facilities'], ['nextShipId', 'ships']])
+    for (const id of Object.keys(gameState[coll] || {})) { const x = +String(id).split('_')[1]; if (x >= (gameState[field] || 1)) gameState[field] = x + 1; }
+}
+
 /* ===================== پل اتصال به موتور بازی ===================== */
 const OM = { active: false, humans: new Set(), myTurn: false };
 const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -819,11 +1068,11 @@ OM.startWorld = function (m) {
   clearInterval(OM.koT); M.ko = false;
   OM.koT = setInterval(() => {   // ضربهٔ فنی: به‌محض تصرف همهٔ شهرهای حریف، نوبت خودکار تمام می‌شود تا سرور بازی را ببندد
     try {
-      if (!OM.active || OM.myTurn !== true || M.ending || M.ko || !M.v) return;
+      if (!OM.active || OM.myTurn !== true || !M.v || !M.v.turn || TP.koSent === M.v.turn.n || !tpReady()) return;
       const me = M.v.players.find(p => p.uid === M.myUid); if (!me) return;
       const foes = new Set(M.v.players.filter(p => p.side !== me.side && p.country).map(p => p.country));
       if (foes.size && !Object.values(gameState.cities).some(c => foes.has(c.owner))) {
-        M.ko = true; toast('💥 همهٔ شهرهای حریف تصرف شد — ضربهٔ فنی!', 'good'); setTimeout(() => { try { endPlayerTurn(); } catch (e) { console.error(e); } }, 900);
+        TP.koSent = M.v.turn.n; toast('💥 همهٔ شهرهای حریف تصرف شد — ضربهٔ فنی!', 'good'); setTimeout(() => { tpFlush(); send({ type: 'ko' }); }, 900);
       }
     } catch {}
   }, 800);
@@ -929,23 +1178,25 @@ OM.cleanup = function () {      // پیشنهاد معلق انسانی فقط �
 // پایان نوبت: اجرای نوبت موتور و سپس ارسال وضعیت به سرور
 {
   const f = window.endPlayerTurn;
-  if (typeof f === 'function') window.endPlayerTurn = async function () {
-    if (!OM.active) return f.apply(this, arguments);
-    if (OM.myTurn !== true || M.ending) return;
-    M.ending = true; setBlock(true, 'در حال پایان نوبت و ارسال وضعیت…');
-    try { await f.apply(this, arguments); OM.cleanup(); await uploadState(); } catch (e) { console.error('[onl] endTurn', e); toast('خطا در پایان نوبت', 'bad'); }
-    finally { OM.myTurn = false; M.myTurn = false; M.ending = false; }
-  };
+  if (typeof f === 'function') {
+    OM.endTurnCore = () => f.call(window);
+    // در بازی آنلاین «پایان نوبت» یعنی رأی آمادگی؛ وقتی همهٔ اعضای تیم آماده باشند سرور نوبت را می‌بندد
+    window.endPlayerTurn = function () {
+      if (!OM.active) return f.apply(this, arguments);
+      const t = M.v && M.v.turn; if (!t || !tpActive() || t.stage !== 'play') return;
+      tpFlush(); send({ type: 'ready', turn: t.n, on: !(t.ready || []).includes(M.myUid) });
+    };
+  }
 }
 const gz = async (str, dec) => { const s = dec ? new Blob([str]).stream().pipeThrough(new DecompressionStream('gzip')) : new Blob([str]).stream().pipeThrough(new CompressionStream('gzip')); return new Uint8Array(await new Response(s).arrayBuffer()); };
 const toB64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
 const fromB64 = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
-async function uploadState() {
+async function uploadState(turn) {
   const cities = {}; if (typeof gameState !== 'undefined' && gameState && gameState.cities) for (const [k, c] of Object.entries(gameState.cities)) cities[c.id || k] = c.owner;
   let data = ''; if (typeof gameState !== 'undefined' && gameState) data = toB64(await gz(JSON.stringify(gameState)));
   const CH = 120000, parts = []; for (let i = 0; i < data.length; i += CH) parts.push(data.slice(i, i + CH));
   if (parts.length) { send({ type: 'snap_begin', total: parts.length }); parts.forEach((p, i) => send({ type: 'snap_chunk', i, data: p })); M.haveVer = (M.v.snapVer || 0) + 1; }
-  await sleep(150); send({ type: 'turn_end', cities });
+  await sleep(150); send({ type: 'turn_end', turn, cities });
 }
 async function applySnapshot(s) {
   const bin = await gz(new Blob([fromB64(s.parts.join(''))]), true); const obj = JSON.parse(new TextDecoder().decode(bin));
@@ -956,38 +1207,78 @@ async function applySnapshot(s) {
   try { invalidateWarCache(); invalidateSeaRoutingCache && invalidateSeaRoutingCache(); ensureNavalState(); markMapDirty(); updateNewsBadge && updateNewsBadge(); } catch (e) { console.warn(e); }
   selectedHexKey = null; try { validMoveHexes.clear(); validAttackHexes.clear(); closeBottomPanel(); } catch {}
   gameState.playerCountry = M.myCountry; gameState.online = { match: M.id, humans: [...OM.humans] };
+  TP.lastSeq = 0; TP.fresh = true; TP.shadow = null;
   try { updateHUD(); } catch {}
 }
 
 /* ---------- نوبت‌ها و HUD ---------- */
 function ensureHud() {
-  if (!document.getElementById('onlHud')) { const h = document.createElement('div'); h.id = 'onlHud'; document.body.appendChild(h); const b = document.createElement('div'); b.id = 'onlBlock'; b.innerHTML = '<div class="m" id="onlBlockMsg"></div>'; document.body.appendChild(b); h.addEventListener('click', e => { if (e.target.dataset.a === 'skip') { if (window.endPlayerTurn) window.endPlayerTurn(); } else if (e.target.dataset.a === 'surrender' && confirm('تسلیم می‌شوید و بازی را می‌بازید. مطمئنید؟')) send({ type: 'surrender' }); }); }
+  if (!document.getElementById('onlHud')) { const h = document.createElement('div'); h.id = 'onlHud'; document.body.appendChild(h); const b = document.createElement('div'); b.id = 'onlBlock'; b.innerHTML = '<div class="m" id="onlBlockMsg"></div>'; document.body.appendChild(b); h.addEventListener('click', e => { if (e.target.dataset.a === 'surrender' && confirm(M.mode === 'team' ? 'از بازی خارج می‌شوید و این مسابقه برای شما باخت ثبت می‌شود. مطمئنید؟' : 'تسلیم می‌شوید و بازی را می‌بازید. مطمئنید؟')) { send({ type: 'surrender' }); if (M.mode === 'team') setTimeout(async () => { if (M.finished) return; leaveMatchUi(); try { await refreshMe(); } catch {} show(); home(); }, 600); } }); }
 }
 function setBlock(on, msg) { ensureHud(); const b = document.getElementById('onlBlock'); b.classList.toggle('on', !!on); if (msg) document.getElementById('onlBlockMsg').textContent = msg; }
 function drawHud() {
-  const v = M.v; if (!v || !v.turn) return; ensureHud(); const h = document.getElementById('onlHud'), mine = v.turn.uid === M.myUid, me = v.players.find(p => p.uid === M.myUid), sc = v.scores || [{ cities: 0 }, { cities: 0 }];
+  const v = M.v; if (!v || !v.turn) return; ensureHud(); const h = document.getElementById('onlHud'), me = myP(), mine = tpActive(), pts = v.points || [0, 0];
+  const num = n => (n < 0 ? '−' : '') + fa(Math.abs(n));
   h.classList.add('on');
-  h.innerHTML = `<span>⏱ <span class="t" id="hGame">--:--</span></span><span>${mine ? '🟢 نوبت شما' : '⏳ نوبت ' + nm(v.turn.uid, pname(v.turn.uid))}</span><span class="t" id="hTurn">--:--</span><span class="sc">🏙 ${fa(sc[me.side].cities)} : ${fa(sc[1 - me.side].cities)}</span>${mine ? '<button data-a="skip">⏭ رد کردن نوبت</button>' : ''}<button data-a="surrender" style="background:#ef4444;color:#fff">🏳</button>`;
+  h.innerHTML = `<span>⏱ <span class="t" id="hGame">--:--</span></span><span>${mine ? (M.mode === 'team' ? '🟢 نوبت تیم شما' : '🟢 نوبت شما') : (M.mode === 'team' ? '⏳ نوبت تیم حریف' : '⏳ نوبت حریف')}</span><span class="t" id="hTurn">--:--</span><span class="sc">⭐ ${num(pts[me.side])} : ${num(pts[1 - me.side])}</span><button data-a="surrender" style="background:#ef4444;color:#fff">🏳</button>`;
 }
-function startPlaying() { hide(); S.played = true; OM.active = true; OM.humans = new Set(M.v.players.filter(p => !p.bot).map(p => p.country)); ensureHud(); onTurn(); }
+function startPlaying() { hide(); S.played = true; OM.active = true; OM.humans = new Set(M.v.players.filter(p => !p.bot).map(p => p.country)); tpEnsureUi(); onTurn(); }
 function onTurn() {
-  const v = M.v; if (!v || !v.turn) return; drawHud(); OM.tagTeams && OM.tagTeams();
-  if (v.turn.uid === M.myUid) {
-    OM.myTurn = M.myTurn = 'waiting'; setBlock(true, 'در حال دریافت وضعیت بازی…');
-    if (!v.snapVer || M.haveVer >= v.snapVer) beginMyTurn();
-  } else { OM.myTurn = M.myTurn = false; setBlock(true, `نوبت ${pname(v.turn.uid)} است — منتظر بمانید…`); }
+  const v = M.v; if (!v || !v.turn) return;
+  if (v.turn.n !== TP.n) Object.assign(TP, { n: v.turn.n, loaded: false, queue: [], shadow: null, mark: null, fresh: false });
+  drawHud(); tpDrawBar(); OM.tagTeams && OM.tagTeams();
+  OM.myTurn = M.myTurn = tpActive();
+  if (v.snapVer && M.haveVer < v.snapVer) return setBlock(true, 'در حال دریافت وضعیت بازی…');
+  beginTurn();
 }
-function beginMyTurn() {
-  if (M.myTurn !== 'waiting') return; OM.myTurn = M.myTurn = true; M.ending = false;
-  if (hasEngine() && gameState) { gameState.playerCountry = M.myCountry; try { window._turnBusy = false; document.body.classList.remove('turn-busy'); updateHUD(); markMapDirty(); centerOnCapital(); } catch {} }
-  setBlock(false); drawHud(); toast('🟢 نوبت شماست', 'good'); try { OM.deliver(); } catch (e) { console.warn(e); }
+function beginTurn() {
+  if (!M.v || !M.v.turn || TP.n !== M.v.turn.n) return;
+  TP.loaded = true; M.ending = false; const active = tpActive(), first = TP.begun !== TP.n; TP.begun = TP.n;
+  if (hasEngine() && gameState) {
+    gameState.playerCountry = M.myCountry; OM.tagTeams();
+    try { window._turnBusy = false; document.body.classList.remove('turn-busy'); } catch {}
+    if (active) { const me = myP(); tpCounters(M.v.players.filter(p => p.side === me.side && !p.bot).findIndex(p => p.uid === M.myUid)); }
+    TP.shadow = syClone(gameState);
+    TP.queue.splice(0).forEach(tpRemote);
+    if (first) { try { selectedHexKey = null; validMoveHexes.clear(); validAttackHexes.clear(); closeBottomPanel(); } catch {} }
+    tpRefresh();
+    if (first && active) { try { centerOnCapital(); } catch {} }
+  }
+  setBlock(M.v.turn.stage !== 'play', 'در حال پایان نوبت…'); drawHud(); tpDrawBar();
+  if (first && active) { toast(M.mode === 'team' ? '🟢 نوبت تیم شماست؛ همه با هم بازی کنید' : '🟢 نوبت شماست', 'good'); if (tpReady()) { try { OM.deliver(); } catch (e) { console.warn(e); } } }
+}
+function tpClosing() {
+  const t = M.v.turn; t.stage = 'closing'; TP.mark = null;
+  setBlock(true, tpActive() ? 'در حال پایان نوبت و ارسال وضعیت…' : 'پایان نوبت حریف…');
+  tpDrawBar(); if (!tpActive()) return;
+  try { strikeQueue = []; renderStrikeQueuePanel(); cancelAirStrike(); cancelJointStrike(); closeBottomPanel(); } catch {}
+  const n = TP.n;
+  setTimeout(() => { if (TP.n !== n) return; tpFlush(true); send({ type: 'flushed', turn: n }); TP.sentFlush = n; }, 1500); // مهلت تمام‌شدن انیمیشن حمله‌ها
+}
+function tpCommit(m) {
+  const t = M.v.turn; t.stage = 'commit'; t.runner = m.runner;
+  setBlock(true, 'دنیا در حال حرکت است… 🌍'); tpDrawBar();
+  if (m.runner !== M.myUid || TP.committing === TP.n) return;
+  const n = TP.committing = TP.n; let tries = 0;
+  const run = async () => {
+    if (TP.n !== n || !OM.active) return;
+    if (!tpReady() || !OM.endTurnCore) { if (++tries < 100) return setTimeout(run, 300); return; }
+    try { tpMaxCounters(); M.ending = true; await OM.endTurnCore(); OM.cleanup(); await uploadState(n); } catch (e) { console.error('[onl] endTurn', e); toast('خطا در پایان نوبت', 'bad'); }
+  };
+  run();
+}
+const SCORE_KIND = { capital: 'تصرف پایتخت', city: 'تصرف شهر', lost_capital: 'از دست دادن پایتخت', lost_city: 'از دست دادن شهر', rival: 'شهر تیم حریف', first_blood: 'اولین پیروزی', eliminate: 'حذف کشور' };
+function tpScoreToast(events) {
+  const me = myP(); if (!me || !events || !events.length) return;
+  const mine = events.filter(e => e.side === me.side), sum = mine.reduce((a, e) => a + e.points, 0);
+  if (mine.length) toast(`⭐ ${sum >= 0 ? '+' : '−'}${fa(Math.abs(sum))} امتیاز: ${[...new Set(mine.map(e => SCORE_KIND[e.kind]))].join('، ')}`, sum >= 0 ? 'good' : 'bad');
 }
 function showResult(m) {
-  chatSync(); hide(); show(); OM.active = false; setBlock(false); const h = document.getElementById('onlHud'); h && h.classList.remove('on');
+  chatSync(); hide(); show(); OM.active = false; setBlock(false); tpDrawBar(); document.body.classList.remove('onl-team', 'onl-watch'); const h = document.getElementById('onlHud'); h && h.classList.remove('on');
   const me = M.v && M.v.players.find(p => p.uid === M.myUid), win = m.winner !== null && me && me.side === m.winner, draw = m.winner === null;
-  const sc = m.scores || [{ cities: 0 }, { cities: 0 }]; const mySide = me ? me.side : 0;
+  const sc = m.scores || [{ cities: 0 }, { cities: 0 }], pts = m.points || (M.v && M.v.points) || [0, 0]; const mySide = me ? me.side : 0, num = n => (n < 0 ? '−' : '') + fa(Math.abs(n));
   setScr(`<div class="scr"><div class="center"><div style="font-size:84px">${draw ? '🤝' : win ? '🏆' : '💔'}</div><div class="ttl" style="font-size:28px">${draw ? 'مساوی' : win ? 'پیروزی!' : 'شکست'}</div>${m.reason === 'conquered' ? `<div class="sub" style="font-size:15px;color:${win ? '#fde68a' : '#fca5a5'}">💥 ${win ? 'ضربهٔ فنی! همهٔ شهرهای حریف تصرف شد' : 'ضربهٔ فنی؛ همهٔ شهرهای شما تصرف شد'}</div>` : ''}
-    <div class="card" style="width:min(90vw,340px)"><div class="item"><span class="grow">شهرهای شما</span><b>${fa(sc[mySide].cities)}</b></div><div class="item"><span class="grow">شهرهای حریف</span><b>${fa(sc[1 - mySide].cities)}</b></div>${win ? `<div class="item"><span class="grow">جایزه</span><b style="color:#fde68a"><i class="cn"></i> ${fa(S.cat.cfg.reward[M.mode === 'team' ? 'team' : 'duel'])}</b></div>` : ''}</div>
+    <div class="card" style="width:min(90vw,340px)"><div class="item"><span class="grow">⭐ امتیاز شما</span><b>${num(pts[mySide])}</b></div><div class="item"><span class="grow">⭐ امتیاز حریف</span><b>${num(pts[1 - mySide])}</b></div><div class="item"><span class="grow">شهرهای شما</span><b>${fa(sc[mySide].cities)}</b></div><div class="item"><span class="grow">شهرهای حریف</span><b>${fa(sc[1 - mySide].cities)}</b></div>${win ? `<div class="item"><span class="grow">جایزه</span><b style="color:#fde68a"><i class="cn"></i> ${fa(S.cat.cfg.reward[M.mode === 'team' ? 'team' : 'duel'])}</b></div>` : ''}</div>
     <button class="btn wide" style="max-width:300px" data-a="afterMatch">بازگشت به صفحهٔ اصلی</button></div></div>`);
   api('GET', '/api/me').then(r => { S.me = r; }).catch(() => {});
 }

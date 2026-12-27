@@ -158,25 +158,36 @@ await t('مچ‌میکینگ → اتاق → انتخاب کشور (یکتای�
   assert.equal(wb.inbox.filter(m => m.type === 'chat').length, 1);   // خالی نادیده، پیام دوم زیر ۵۰۰ms نادیده
   say(wa, { type: 'loaded' }); say(wb, { type: 'loaded' }); await sleep(20); assert.equal(S().phase, 'rules');
   say(wa, { type: 'ack' }); say(wb, { type: 'ack' }); await sleep(20); assert.equal(S().phase, 'playing');
-  const first = S().order[S().turnIdx], fw = first === pa.uid - 10000000 ? wa : wb, sw = fw === wa ? wb : wa;
-  // بازیکن غیرِنوبت‌دار نمی‌تواند نوبت را تمام کند
-  say(sw, { type: 'turn_end', cities: {} }); await sleep(10); assert.equal(S().turnNo, 1);
-  // آپلود snapshot (دو تکه) و تمام‌کردن نوبت؛ تصرف یک شهر ایتالیا→کشور خود
-  say(fw, { type: 'snap_begin', total: 2 }); say(fw, { type: 'snap_chunk', i: 0, data: 'AAAA' }); say(fw, { type: 'snap_chunk', i: 1, data: 'BBBB' });
+  const accA = pa.uid - 10000000, accB = pb.uid - 10000000, first = S().players[accA].side === S().side ? accA : accB;
+  const fw = first === accA ? wa : wb, sw = fw === wa ? wb : wa;
+  // بازیکن غیرِنوبت‌دار نمی‌تواند نوبت را ببندد یا تغییر بفرستد
+  say(sw, { type: 'ready', turn: 1, on: true }); say(sw, { type: 'ops', turn: 1, ops: '[]' }); say(sw, { type: 'turn_end', turn: 1, cities: {} }); await sleep(20);
+  assert.equal(S().turnNo, 1); assert.equal(S().stage, 'play');
+  // تغییرات زنده به حریف می‌رسد
+  say(fw, { type: 'ops', turn: 1, ops: '[["s",["x"],1]]' }); await sleep(10); assert.equal(lastOf(sw, 'ops').uid, first + 10000000);
+  // آمادگی → closing → flushed → commit → آپلود snapshot و تصرف شهر ایتالیا
+  say(fw, { type: 'ready', turn: 1, on: true }); await sleep(20); assert.equal(S().stage, 'closing');
+  say(fw, { type: 'flushed', turn: 1 }); await sleep(20); assert.equal(S().stage, 'commit'); assert.equal(lastOf(sw, 'turn_commit').runner, first + 10000000);
   const myC = S().players[first].country, cityIT = Object.entries(S().cities).find(([, o]) => o === 'ITA')[0];
-  await sleep(10); say(fw, { type: 'turn_end', cities: { [cityIT]: myC } }); await sleep(30);
+  say(fw, { type: 'snap_begin', total: 2 }); say(fw, { type: 'snap_chunk', i: 0, data: 'AAAA' }); say(fw, { type: 'snap_chunk', i: 1, data: 'BBBB' });
+  await sleep(10); say(fw, { type: 'turn_end', turn: 1, cities: { [cityIT]: myC } }); await sleep(30);
   assert.equal(S().turnNo, 2); assert.equal(S().cities[cityIT], myC); assert.equal(S().snapVer, 1);
-  const got = sw.inbox.filter(m => m.type === 'snap_chunk').map(m => m.data); assert.deepEqual(got, ['AAAA', 'BBBB']);   // حریف snapshot را گرفت
-  // تقلب: نوبتِ دوم، تصرف شهر خودِ حریف به نفع AI/دیگران رد می‌شود
+  const cap = !!(await import('../src/gamedata.js')).CITIES[cityIT].cap;
+  assert.equal(S().points[S().players[first].side], cap ? 15 : 10);
+  assert.deepEqual(sw.inbox.filter(m => m.type === 'snap_chunk').map(m => m.data), ['AAAA', 'BBBB']);
+  // تقلب: دادن شهر خودِ حریفِ اول به کشور دیگر توسط نوبت دوم
   const myOwn = Object.entries(S().cities).find(([, o]) => o === myC)[0];
+  say(sw, { type: 'ready', turn: 2, on: true }); await sleep(10); say(sw, { type: 'flushed', turn: 2 }); await sleep(10);
   say(sw, { type: 'snap_begin', total: 1 }); say(sw, { type: 'snap_chunk', i: 0, data: 'CC' }); await sleep(10);
-  say(sw, { type: 'turn_end', cities: { [myOwn]: 'FRA' } }); await sleep(30); assert.notEqual(S().cities[myOwn], 'FRA');
-  // پایان زمان بازی → برنده بر اساس شهرها
-  S().endsAt = 1; await room.alarm(); await sleep(30);
-  assert.equal(S().phase, 'finished'); const res = lastOf(wa, 'result'); assert.equal(res.winner, S().players[first].side);
-  const winnerAcc = first, loserAcc = S().order.find(x => x !== first);
+  say(sw, { type: 'turn_end', turn: 2, cities: { [myOwn]: myC === 'FRA' ? 'DEU' : 'FRA' } }); await sleep(30); assert.equal(S().turnNo, 3);
+  // پایان زمان: آخرین نوبت بسته و سپس برنده با امتیاز
+  S().endsAt = 1; await room.alarm(); await sleep(20); say(fw, { type: 'flushed', turn: 3 }); await sleep(10);
+  say(fw, { type: 'turn_end', turn: 3, cities: {} }); await sleep(30);
+  assert.equal(S().phase, 'finished'); const res = lastOf(wa, 'result'); assert.ok(res.points);
+  const { winnerByPoints } = await import('../src/scoring.js'); assert.equal(res.winner, winnerByPoints(S().points, S().scores));
+  const winnerAcc = res.winner === S().players[accA].side ? accA : accB, loserAcc = winnerAcc === accA ? accB : accA;
   const wp = env.DB.raw.prepare('SELECT coins,wins,losses,games,duel_wins FROM accounts WHERE id=?'), lp = wp.get(loserAcc), wr = wp.get(winnerAcc);
-  const base = winnerAcc === pa.uid - 10000000 ? g.coinsA : g.coinsB; assert.equal(wr.coins, base + 100); assert.equal(wr.wins, 1); assert.equal(wr.duel_wins, 1); assert.equal(lp.losses, 1);
+  const base = winnerAcc === accA ? g.coinsA : g.coinsB; assert.equal(wr.coins, base + 100); assert.equal(wr.wins, 1); assert.equal(wr.duel_wins, 1); assert.equal(lp.losses, 1);
   await ledgerOk(winnerAcc + 10000000); await ledgerOk(loserAcc + 10000000);
   const { settleMatch } = await import('../src/matchroom.js'); await settleMatch(env.DB, S(), S().winner);   // تلاش دوباره: بی‌اثر
   assert.equal(wp.get(winnerAcc).coins, base + 100); assert.equal(wp.get(winnerAcc).games, 1);
@@ -186,10 +197,11 @@ await t('ضربهٔ فنی: تصرف همهٔ شهرهای حریف بازی ر�
   say(wa, { type: 'pick', country: 'RUS' }); say(wb, { type: 'pick', country: 'VAT' }); await sleep(30);
   say(wa, { type: 'loaded' }); say(wb, { type: 'loaded' }); await sleep(20); say(wa, { type: 'ack' }); say(wb, { type: 'ack' }); await sleep(20);
   assert.equal(S().phase, 'playing');
-  const first = S().order[S().turnIdx], fw = first === pa.uid - 10000000 ? wa : wb, myC = S().players[first].country, enemyC = myC === 'RUS' ? 'VAT' : 'RUS';
+  const first = S().players[pa.uid - 10000000].side === S().side ? pa.uid - 10000000 : pb.uid - 10000000, fw = first === pa.uid - 10000000 ? wa : wb, myC = S().players[first].country, enemyC = myC === 'RUS' ? 'VAT' : 'RUS';
   const { CITIES } = await import('../src/gamedata.js'); const capE = Object.entries(CITIES).find(([, c]) => c.o === enemyC && c.cap)[0];
+  say(fw, { type: 'ready', turn: 1, on: true }); await sleep(10); say(fw, { type: 'flushed', turn: 1 }); await sleep(10);
   say(fw, { type: 'snap_begin', total: 1 }); say(fw, { type: 'snap_chunk', i: 0, data: 'AA' }); await sleep(10);
-  say(fw, { type: 'turn_end', cities: { [capE]: myC } }); await sleep(40);
+  say(fw, { type: 'turn_end', turn: 1, cities: { [capE]: myC } }); await sleep(40);
   assert.equal(S().phase, 'finished'); const r = [...wa.inbox].reverse().find(m => m.type === 'result'); assert.equal(r.reason, 'conquered'); assert.equal(r.winner, S().players[first].side);
 });
 await t('سقوط پایتخت به‌تنهایی بازی را تمام نمی‌کند (حریف هنوز شهر دارد)', async () => {
@@ -198,10 +210,11 @@ await t('سقوط پایتخت به‌تنهایی بازی را تمام نمی
   say(wa, { type: 'pick', country: 'RUS' }); say(wb, { type: 'pick', country: 'USA' }); await sleep(30);
   say(wa, { type: 'loaded' }); say(wb, { type: 'loaded' }); await sleep(20); say(wa, { type: 'ack' }); say(wb, { type: 'ack' }); await sleep(20);
   assert.equal(S().phase, 'playing');
-  const first = S().order[S().turnIdx], fw = first === pa.uid - 10000000 ? wa : wb, myC = S().players[first].country, enemyC = myC === 'RUS' ? 'USA' : 'RUS';
+  const first = S().players[pa.uid - 10000000].side === S().side ? pa.uid - 10000000 : pb.uid - 10000000, fw = first === pa.uid - 10000000 ? wa : wb, myC = S().players[first].country, enemyC = myC === 'RUS' ? 'USA' : 'RUS';
   const { CITIES } = await import('../src/gamedata.js'); const capE = Object.entries(CITIES).find(([, c]) => c.o === enemyC && c.cap)[0];
+  say(fw, { type: 'ready', turn: 1, on: true }); await sleep(10); say(fw, { type: 'flushed', turn: 1 }); await sleep(10);
   say(fw, { type: 'snap_begin', total: 1 }); say(fw, { type: 'snap_chunk', i: 0, data: 'AA' }); await sleep(10);
-  say(fw, { type: 'turn_end', cities: { [capE]: myC } }); await sleep(40);
+  say(fw, { type: 'turn_end', turn: 1, cities: { [capE]: myC } }); await sleep(40);
   assert.equal(S().phase, 'playing', 'با وجود شهرهای باقی‌مانده نباید تمام شود');
 });
 await t('انتخاب خودکار بعد از پایان ۶۰ ثانیه، از کشورهای باز همان بازیکن', async () => {
