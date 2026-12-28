@@ -239,3 +239,38 @@ det = np.stack([cl, gr, fo], -1)
 Image.fromarray((det * 255 + 0.5).astype(np.uint8)).save(os.path.join(out, 'detail.png'), optimize=True)
 for f in ('earth.jpg', 'sea.png', 'detail.png'):
     print(f, os.path.getsize(os.path.join(out, f)) // 1024, 'KB')
+
+# ---------- نقشهٔ پخش بافت‌های زمین: کدام بافت کجا دیده شود ----------
+# یک تصویر 2048×1024 با چهار ربع (هر ربع کل جهان است):
+#   بالا-چپ: ماسه/کویر، خاک سرخ، برگ جنگل   |  بالا-راست: خاک مزرعه، دامنهٔ صخره‌ای، سنگلاخِ قله
+#   پایین-چپ: ساحل                          |  هر جا هیچ‌کدام نبود: چمن
+weights = np.zeros((6, H, W), np.float32)  # sand, red, forest, farm, rocky, rocks
+
+
+def layer(i, m):
+    m = np.clip(m, 0, 1).astype(np.float32)
+    weights[:] *= 1 - m
+    weights[i] += m
+
+
+layer(1, steppe)
+layer(3, farm)
+layer(2, np.maximum(forest, jungle))
+layer(0, desert)
+layer(4, smooth(61, 68, WLAT) * 0.85)
+layer(4, smooth(0.14, 0.34, elev))
+layer(5, smooth(0.40, 0.66, elev))
+
+
+def quad(a):
+    return np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).resize((1024, 512), Image.BILINEAR))
+
+
+inland = ndimage.distance_transform_edt(mask).astype(np.float32) * 360 / SW     # فاصلهٔ خشکی تا آب (درجه)
+beach = 1 - smooth(0.20, 0.75, inland)
+splat = np.zeros((1024, 2048, 3), np.uint8)
+splat[:512, :1024] = np.stack([quad(weights[k]) for k in (0, 1, 2)], -1)
+splat[:512, 1024:] = np.stack([quad(weights[k]) for k in (3, 4, 5)], -1)
+splat[512:, :1024, 0] = quad(beach)
+Image.fromarray(splat).save(os.path.join(out, 'splat.png'), optimize=True)
+print('splat.png', os.path.getsize(os.path.join(out, 'splat.png')) // 1024, 'KB')

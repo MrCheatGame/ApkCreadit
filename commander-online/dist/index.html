@@ -15870,7 +15870,8 @@ const seaMat = new THREE.MeshStandardMaterial({
   envMapIntensity: 1.25
 });
 /* ===== نقشهٔ «ماهواره‌ای»: بافت‌های از پیش ساخته (tools/make-earth.py)؛ هزینه‌اش سه نمونه‌برداری بافت است ===== */
-const SAT = { uSat: { value: 0 }, uReal: { value: GFX.p.terrain }, uEarth: { value: null }, uCoast: { value: null }, uNoise: { value: null }, uTime: seaUniforms.uSeaTime };
+const SAT = { uSat: { value: 0 }, uReal: { value: GFX.p.terrain }, uEarth: { value: null }, uCoast: { value: null }, uNoise: { value: null }, uTime: seaUniforms.uSeaTime,
+  uGnd: { value: 0 }, uGround: { value: null }, uSplat: { value: null } };
 (function () {
   const ld = new THREE.TextureLoader(); let left = 3;
   const load = (u, file, repeat) => ld.load('textures/' + file, t => {
@@ -15879,6 +15880,10 @@ const SAT = { uSat: { value: 0 }, uReal: { value: GFX.p.terrain }, uEarth: { val
     u.value = t; if (--left === 0) SAT.uSat.value = 1;
   }, undefined, () => console.warn('[sat] texture not loaded: ' + file));
   load(SAT.uEarth, 'earth.jpg', false); load(SAT.uCoast, 'sea.png', false); load(SAT.uNoise, 'detail.png', true);
+  // بافت‌های زمین: اطلسِ ۸ بافت + نقشهٔ پخش (اگر بارگذاری نشوند، نقشهٔ ماهواره‌ایِ ساده می‌ماند)
+  let gLeft = 2; const gDone = () => { if (--gLeft === 0) SAT.uGnd.value = 1; };
+  ld.load('textures/ground.jpg', t => { t.anisotropy = Math.min(2, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; SAT.uGround.value = t; gDone(); });
+  ld.load('textures/splat.png', t => { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; SAT.uSplat.value = t; gDone(); });
 })();
 const SAT_GLSL = `uniform float uSat; uniform float uReal; uniform sampler2D uEarth; uniform sampler2D uCoast; uniform sampler2D uNoise; uniform float uTime;
 vec2 satUV(vec2 q) { return vec2((q.x / ${MAP_SX.toFixed(1)} + (${LON_MIN.toFixed(1)}) + 180.0) / 360.0, (${LAT_MAX.toFixed(1)} - q.y / ${MAP_SY.toFixed(1)} + 90.0) / 180.0); }
@@ -16219,6 +16224,42 @@ function createHexTileGeo(radius, height) {
 const HEX_HEIGHT = 4.5;
 const hexTileGeo = createHexTileGeo(HEX_SIZE + 0.45, HEX_HEIGHT);
 const _hexTileNonIdx = hexTileGeo.index ? hexTileGeo.toNonIndexed() : hexTileGeo;
+/* بافت‌های زمین (Poly Haven) — ترتیب خانه‌های اطلس: ۰ ساحل، ۱ خاک مزرعه، ۲ برگ جنگل، ۳ چمن، ۴ خاک سرخ، ۵ سنگلاخ، ۶ صخره، ۷ ماسه.
+   فقط بافت‌هایی که در آن نقطه وزن دارند نمونه‌برداری می‌شوند (معمولاً یک یا دو تا) */
+const GROUND_GLSL = `uniform float uGnd; uniform sampler2D uGround; uniform sampler2D uSplat;
+vec3 gndTex(float i, vec2 p, vec2 dx, vec2 dy) {
+  vec2 uv = (vec2(mod(i, 4.0), 1.0 - floor(i / 4.0)) + 0.0625 + fract(p) * 0.875) * vec2(0.25, 0.5);
+#if __VERSION__ >= 300
+  return textureGrad(uGround, uv, dx, dy).rgb;
+#else
+  return texture2D(uGround, uv).rgb;
+#endif
+}
+// ساختار بافت روی رنگ ماهواره‌ای سوار می‌شود؛ own = چقدر رنگ خودِ بافت هم دیده شود. روشنایی کلی نقشه حفظ می‌شود
+vec3 gndMix(float i, vec3 mean, float own, vec3 land, vec2 p, vec2 dx, vec2 dy) {
+  const vec3 LUM = vec3(0.3, 0.59, 0.11);
+  vec3 t = gndTex(i, p, dx, dy);
+  return mix(land * dot(t, LUM), t * dot(land, LUM), own) / dot(mean, LUM);
+}
+vec3 groundColor(vec3 land, vec2 q, vec2 p, vec2 dx, vec2 dy) {
+  vec2 uv = clamp(satUV(q), 0.001, 0.999) * 0.5;
+  float beach = texture2D(uSplat, uv).r;
+  vec3 a = texture2D(uSplat, uv + vec2(0.0, 0.5)).rgb * (1.0 - beach);   // ماسه، خاک سرخ، جنگل
+  vec3 b = texture2D(uSplat, uv + vec2(0.5, 0.5)).rgb * (1.0 - beach);   // مزرعه، صخره، سنگلاخ
+  float grass = max(0.0, 1.0 - beach - a.r - a.g - a.b - b.r - b.g - b.b);
+  vec3 c = vec3(0.0); float sum = 0.0;
+  #define GND(w, i, mean, own) if (w > 0.16) { c += w * gndMix(i, mean, own, land, p, dx, dy); sum += w; }
+  GND(beach, 0.0, vec3(0.570, 0.526, 0.483), 0.55)
+  GND(b.r, 1.0, vec3(0.363, 0.264, 0.168), 0.70)
+  GND(a.b, 2.0, vec3(0.565, 0.448, 0.237), 0.35)
+  GND(grass, 3.0, vec3(0.444, 0.386, 0.252), 0.55)
+  GND(a.g, 4.0, vec3(0.496, 0.332, 0.212), 0.80)
+  GND(b.b, 5.0, vec3(0.438, 0.380, 0.290), 0.75)
+  GND(b.g, 6.0, vec3(0.338, 0.266, 0.149), 0.70)
+  GND(a.r, 7.0, vec3(0.608, 0.459, 0.330), 0.65)
+  return sum > 0.0 ? c / sum : land;
+}
+`;
 const TERRAIN_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true });
 /* زمین واقع‌گرایانه: اقلیم تقریبی (کویر، جنگل، برف) و پستی‌وبلندی با سایه‌روشن؛ رنگ کشور همچنان دیده می‌شود. فقط شیدر است و مثلثی اضافه نمی‌کند */
 var TERRAIN_U = { uReal: SAT.uReal };
@@ -16226,7 +16267,7 @@ SAT.uReal.value = GFX.p.terrain;
 TERRAIN_MAT.onBeforeCompile = (sh) => {
   Object.assign(sh.uniforms, SAT);
   sh.vertexShader = 'varying vec3 vTp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvTp = position;');
-  sh.fragmentShader = SAT_GLSL + `varying vec3 vTp;
+  sh.fragmentShader = SAT_GLSL + GROUND_GLSL + `varying vec3 vTp;
 float tHash(vec2 p) { p = fract(p * vec2(0.3183, 0.3678)); p += dot(p, p + 19.19); return fract(p.x * p.y * 95.43); }
 float tNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(tHash(i), tHash(i + vec2(1.0, 0.0)), f.x), mix(tHash(i + vec2(0.0, 1.0)), tHash(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -16235,11 +16276,19 @@ float tArea(vec2 g, vec2 c, vec2 r) { return 1.0 - smoothstep(0.6, 1.25, length(
   if (uSat * uReal > 0.5) {   // نقشهٔ ماهواره‌ای؛ رنگ کشور به‌صورت ته‌رنگ می‌ماند (از دور پررنگ‌تر)
     float top = smoothstep(0.6, 0.9, abs(normalize(cross(dFdx(vTp), dFdy(vTp))).y));
     vec3 land = texture2D(uEarth, satUV(vTp.xz)).rgb;
-    float grain = texture2D(uNoise, vTp.xz * 0.0041).g * 0.6 + texture2D(uNoise, vTp.xz * 0.019).g * 0.4;
-    land *= 0.42 + 0.80 * grain;
+    float grain = texture2D(uNoise, vTp.xz * 0.0041).g;   // ریزدانه‌ها حالا از خود بافت زمین می‌آید
+    // بافت زمین: از نزدیک واضح، از دور محو (آن‌جا هم لازم نیست نمونه‌برداری شود)
+    vec2 gp = vTp.xz / 105.0, gdx = dFdx(gp) * vec2(0.21875, 0.4375), gdy = dFdy(gp) * vec2(0.21875, 0.4375);
+    float gk = uGnd * top * (1.0 - smoothstep(2000.0, 4600.0, length(vViewPosition)));
+    land *= mix(0.42 + 0.80 * grain, 0.66 + 0.40 * grain, gk);
+    if (gk > 0.01) {
+      float white = smoothstep(0.55, 0.80, min(land.r, min(land.g, land.b)));   // برف سفید می‌ماند
+      vec3 gc = groundColor(land, vTp.xz, gp + vec2(sin(vTp.z * 0.011 + grain * 3.0), sin(vTp.x * 0.013)) * 0.16, gdx, gdy);
+      land = mix(land, gc, gk * (1.0 - 0.8 * white));
+    }
     land = mix(vec3(dot(land, vec3(0.3, 0.59, 0.11))), land, 1.25);   // رنگ زنده‌تر
     float snowy = smoothstep(0.62, 0.85, min(land.r, min(land.g, land.b)));
-    float tint = mix(0.22, 0.50, smoothstep(1100.0, 3800.0, length(vViewPosition))) * (1.0 - 0.75 * snowy);
+    float tint = mix(0.22 - 0.07 * gk, 0.50, smoothstep(1100.0, 3800.0, length(vViewPosition))) * (1.0 - 0.75 * snowy);
     vec3 col = mix(land, diffuseColor.rgb * 0.85, tint) * vec3(1.02, 0.97, 0.89);   // آفتاب گرم
     col *= 1.0 - 0.30 * satCloud(vTp.xz);                                     // سایهٔ ابرها
     diffuseColor.rgb = mix(diffuseColor.rgb, col, top);
