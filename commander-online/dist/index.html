@@ -16360,38 +16360,60 @@ function rebuild3DMap() {
   const tilePosSrc = _hexTileNonIdx.attributes.position.array;
   const tileNormSrc = _hexTileNonIdx.attributes.normal.array;
 
-  const totalTileVerts = entries.length * tileVertCount;
-  const tPos = new Float32Array(totalTileVerts * 3);
-  const tNorm = new Float32Array(totalTileVerts * 3);
-  const tCol = new Float32Array(totalTileVerts * 3);
+  // فقط وجه‌هایی ساخته می‌شوند که دیده می‌شوند: روی هر خانه، و دیواره‌ای که همسایه‌اش نیست یا کوتاه‌تر است.
+  // (قبلاً هر خانه ۲۰ مثلث داشت؛ حالا خانه‌های داخلی ۴ تا — حافظه و بار کارت گرافیک چند برابر کمتر، ظاهر همان)
+  const triDir = new Int8Array(trisPerTile);          // ‎-۱ رویه، ‎-۲ کف، ۰..۵ دیوارهٔ رو به همان همسایه
+  for (let t = 0; t < trisPerTile; t++) {
+    const nx = tileNormSrc[t * 9], ny = tileNormSrc[t * 9 + 1], nz = tileNormSrc[t * 9 + 2];
+    triDir[t] = ny > 0.5 ? -1 : (ny < -0.5 ? -2 : ((Math.round(-Math.atan2(nz, nx) / (Math.PI / 3)) % 6) + 6) % 6);
+  }
+  const hexScaleY = h => 1 + ((ownerIndex[h.owner] || 0) % 24) * 0.006;   // اختلاف ارتفاع جزئی هر کشور
+  const maxVerts = entries.length * tileVertCount;
+  const tPos = new Float32Array(maxVerts * 3);
+  const tNorm = new Int8Array(maxVerts * 4);
+  const tCol = new Uint8Array(maxVerts * 4);
+  const tStart = new Uint32Array(entries.length + 1);   // رأس شروع هر خانه
+  let nv = 0;
   const hexRecords = new Array(entries.length);
 
-  const tmpCol = new THREE.Color();
+  const tmpCol = new THREE.Color(), ownerCol = new Map(), nbs = new Array(6);
+  const byNum = new Map();   // جست‌وجوی همسایه با کلید عددی (چند برابر سریع‌تر از ساختن رشته برای هر خانه)
+  for (let i = 0; i < entries.length; i++) { const h = entries[i][1]; byNum.set(h.q * 65536 + h.r, h); }
 
   for (let idx = 0; idx < entries.length; idx++) {
     const [k, h] = entries[idx];
+    for (let i = 0; i < 6; i++) nbs[i] = byNum.get((h.q + HEX_DIRS[i][0]) * 65536 + h.r + HEX_DIRS[i][1]);
     const p = hexToPixel(h.q, h.r);
-    const co = gameState.countries[h.owner] || EXTRA_TERRITORIES[h.owner];
-    const colorHex = co ? muteColor(co.color, 1.0, 0.92) : '#28313d';
-    tmpCol.set(colorHex);
+    let base = ownerCol.get(h.owner);   // رنگ هر کشور یک‌بار حساب می‌شود، نه برای هر خانه
+    if (!base) {
+      const co = gameState.countries[h.owner] || EXTRA_TERRITORIES[h.owner];
+      ownerCol.set(h.owner, base = new THREE.Color(co ? muteColor(co.color, 1.0, 0.92) : '#28313d'));
+    }
+    tmpCol.copy(base);
     const jHash = ((h.q * 73856093) ^ (h.r * 19349663)) >>> 0;
     const tileJitter = 0.955 + (jHash % 19) * 0.0048;
     tmpCol.multiplyScalar(tileJitter);
+    const cr = Math.min(255, Math.round(tmpCol.r * 255)), cg = Math.min(255, Math.round(tmpCol.g * 255)), cbl = Math.min(255, Math.round(tmpCol.b * 255));
 
-    // Subtle per-country height offset
-    const scaleY = 1 + ((ownerIndex[h.owner] || 0) % 24) * 0.006;
-    const baseOff = idx * tileVertCount;
-    for (let v = 0; v < tileVertCount; v++) {
-      const v3 = v * 3, d3 = (baseOff + v) * 3;
-      tPos[d3] = tilePosSrc[v3] + p.x;
-      tPos[d3 + 1] = tilePosSrc[v3 + 1] * scaleY;
-      tPos[d3 + 2] = tilePosSrc[v3 + 2] + p.y;
-      tNorm[d3] = tileNormSrc[v3];
-      tNorm[d3 + 1] = tileNormSrc[v3 + 1];
-      tNorm[d3 + 2] = tileNormSrc[v3 + 2];
-      tCol[d3] = tmpCol.r;
-      tCol[d3 + 1] = tmpCol.g;
-      tCol[d3 + 2] = tmpCol.b;
+    const scaleY = hexScaleY(h);
+    tStart[idx] = nv;
+    for (let t = 0; t < trisPerTile; t++) {
+      const dir = triDir[t];
+      if (dir === -2) continue;
+      if (dir >= 0) {
+        const nb = nbs[dir];
+        if (nb && hexScaleY(nb) >= scaleY) continue;
+      }
+      for (let v = t * 3; v < t * 3 + 3; v++, nv++) {
+        const v3 = v * 3, d3 = nv * 3, d4 = nv * 4;
+        tPos[d3] = tilePosSrc[v3] + p.x;
+        tPos[d3 + 1] = tilePosSrc[v3 + 1] * scaleY;
+        tPos[d3 + 2] = tilePosSrc[v3 + 2] + p.y;
+        tNorm[d4] = Math.round(tileNormSrc[v3] * 127);
+        tNorm[d4 + 1] = Math.round(tileNormSrc[v3 + 1] * 127);
+        tNorm[d4 + 2] = Math.round(tileNormSrc[v3 + 2] * 127);
+        tCol[d4] = cr; tCol[d4 + 1] = cg; tCol[d4 + 2] = cbl; tCol[d4 + 3] = 255;
+      }
     }
 
     const rec = { q: h.q, r: h.r, key: k, topY: HEX_HEIGHT * scaleY };
@@ -16400,7 +16422,7 @@ function rebuild3DMap() {
 
     // Collect Country, Province, and Coastline borders
     for (let i = 0; i < 6; i++) {
-      const n = gameState.hexes[hexKey(h.q + HEX_DIRS[i][0], h.r + HEX_DIRS[i][1])];
+      const n = nbs[i];
       const first = n && (h.q < n.q || (h.q === n.q && h.r < n.r));
       let targetArr = null;
       if (!n) targetArr = coastEdgePts;
@@ -16428,19 +16450,23 @@ function rebuild3DMap() {
     let list = chunks.get(key); if (!list) chunks.set(key, list = []);
     list.push(idx);
   }
-  const stride = tileVertCount * 3;
+  tStart[entries.length] = nv;
   for (const list of chunks.values()) {
     const terrainGeo = new THREE.BufferGeometry();
-    for (const [name, src] of [['position', tPos], ['normal', tNorm], ['color', tCol]]) {
-      const out = new Float32Array(list.length * stride);
-      for (let i = 0; i < list.length; i++) out.set(src.subarray(list[i] * stride, (list[i] + 1) * stride), i * stride);
-      terrainGeo.setAttribute(name, new THREE.BufferAttribute(out, 3));
+    let count = 0;
+    for (const i of list) count += tStart[i + 1] - tStart[i];
+    const triRec = new Uint16Array(count / 3);           // هر مثلث مال کدام خانه است (برای لمس)
+    for (let i = 0, o = 0; i < list.length; i++) { const n = (tStart[list[i] + 1] - tStart[list[i]]) / 3; triRec.fill(i, o, o + n); o += n; }
+    for (const [name, src, size, norm] of [['position', tPos, 3, false], ['normal', tNorm, 4, true], ['color', tCol, 4, true]]) {
+      const out = new src.constructor(count * size);
+      for (let i = 0, o = 0; i < list.length; i++) { const part = src.subarray(tStart[list[i]] * size, tStart[list[i] + 1] * size); out.set(part, o); o += part.length; }
+      terrainGeo.setAttribute(name, new THREE.BufferAttribute(out, size, norm));
     }
     terrainGeo.computeBoundingSphere();
     const terrainMesh = new THREE.Mesh(terrainGeo, TERRAIN_MAT);
     terrainMesh.receiveShadow = true;
     terrainMesh.castShadow = false;
-    terrainMesh.userData = { hexRecords: list.map(i => hexRecords[i]), trisPerTile };
+    terrainMesh.userData = { hexRecords: list.map(i => hexRecords[i]), triRec };
     mapGroup.add(terrainMesh);
     raycastTargets.push(terrainMesh);
   }
@@ -16567,6 +16593,21 @@ function _mbSource(geo) {
 }
 // رنگ رأس تا ۱٫۱ می‌رود (روشن‌تر کردن سطوح بالا)؛ در ۸ بیت تقسیم و در ماده دوباره ضرب می‌شود
 const VC_BOOST = 1.1;
+/* سطح جزئیات بر اساس زوم */
+const MB_LOD = window.__mbLod = {
+  set: new Set(), far: false,
+  add(g, big) {
+    g.userData.lodN = big; this.set.add(g); g.addEventListener('dispose', () => this.set.delete(g));
+    if (this.far) g.drawRange.count = big;
+  },
+  update(zoom, tier) {
+    const t = tier === 'low' ? 0.8 : (tier === 'medium' ? 0.62 : (tier === 'high' ? 0.5 : 0.42));
+    const far = this.far ? zoom < t + 0.04 : zoom < t;
+    if (far === this.far) return;
+    this.far = far;
+    for (const g of this.set) g.drawRange.count = far ? g.userData.lodN : Infinity;
+  }
+};
 class MB {
   constructor() { this.p = []; this.n = []; this.c = []; this.i = []; this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.col = new THREE.Color(); this.vp = new THREE.Vector3(); this.vs = new THREE.Vector3(); this.v = new THREE.Vector3(); }
   add(geo, color, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) {
@@ -16574,6 +16615,10 @@ class MB {
     this.m.compose(this.vp.set(x, y, z), this.q, this.vs.set(sx, sy, sz));
     const nm = (this.nm || (this.nm = new THREE.Matrix3())).getNormalMatrix(this.m), c = this.col.set(color), src = _mbSource(geo), v = this.v;
     const base = this.p.length / 3, sp = src.pos, sn = src.nor;
+    {   // اندازهٔ این قطعه: اگر دو بُعد کوچکش نازک باشد (ستون، آنتن، لبه) یا کلاً ریز باشد، «ریزه‌کاری» است
+      const a = Math.abs(sx), b = Math.abs(sy), c = Math.abs(sz), mx = Math.max(a, b, c), mn = Math.min(a, b, c), md = a + b + c - mx - mn;
+      (this.tiny || (this.tiny = [])).push(this.i.length, src.idx.length, (md < 1.3 || mx * md < 5 || (b < 0.45 && y > 5)) ? 1 : 0);
+    }
     for (let k = 0; k < src.idx.length; k++) this.i.push(base + src.idx[k]);
     for (let i = 0; i < sp.length; i += 3) {
       v.set(sp[i], sp[i + 1], sp[i + 2]).applyMatrix4(this.m); this.p.push(v.x, v.y, v.z); const py = v.y;
@@ -16595,7 +16640,15 @@ class MB {
       for (let i = 0, o = 0; i < nv * 3; i += 3, o += 4) { cb[o] = Math.round(this.c[i] * K); cb[o + 1] = Math.round(this.c[i + 1] * K); cb[o + 2] = Math.round(this.c[i + 2] * K); cb[o + 3] = 255; }
       g.setAttribute('color', new THREE.BufferAttribute(cb, 4, true));
     }
-    g.setIndex(new THREE.BufferAttribute(nv > 65535 ? new Uint32Array(this.i) : new Uint16Array(this.i), 1));
+    // قطعه‌های اصلی اول، ریزه‌کاری‌ها آخر؛ در زوم‌اوت فقط با کوتاه‌کردن drawRange حذف می‌شوند (بدون حافظه و draw call اضافه)
+    const idx = nv > 65535 ? new Uint32Array(this.i.length) : new Uint16Array(this.i.length), T = this.tiny || [];
+    let o = 0, big = 0;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let k = 0; k < T.length; k += 3) if (T[k + 2] === pass) for (let j = T[k], end = j + T[k + 1]; j < end; j++) idx[o++] = this.i[j];
+      if (!pass) big = o;
+    }
+    g.setIndex(new THREE.BufferAttribute(o === idx.length ? idx : (nv > 65535 ? new Uint32Array(this.i) : new Uint16Array(this.i)), 1));
+    if (o === idx.length && big > 0 && big < o) MB_LOD.add(g, big);
     const m = new THREE.Mesh(g, mat); m.castShadow = cast; m.receiveShadow = true; return m;
   }
 }
@@ -19500,10 +19553,11 @@ function spawnImpactMarker(q, r, color) {
 function update3DAnimations(dt) {
   const heavyFx = (typeof SETTINGS === 'undefined' || SETTINGS.heavyFx !== false);
   // سقف ایمنی دود: وقتی جنگ بزرگ هزاران ذره می‌سازد، قدیمی‌ترین‌ها زودتر محو می‌شوند (فقط بالای ۹۰۰ ذره)
-  if (animations.length > 900) {
+  const _puffCap = GFX.tier === 'low' ? 220 : (GFX.tier === 'medium' ? 450 : 900);
+  if (animations.length > _puffCap) {
     let _pc = 0;
     for (let k = 0; k < animations.length; k++) if (animations[k].type === 'puff3d') _pc++;
-    let _drop = _pc - 900;
+    let _drop = _pc - _puffCap;
     for (let k = 0; k < animations.length && _drop > 0; k++) {
       const pa = animations[k];
       if (pa.type !== 'puff3d') continue;
@@ -20337,7 +20391,7 @@ function syncHighlights3D(now) {
   }
 }
 
-let _syncN = 0, _syncState = null;
+let _syncN = 0, _syncState = null, _syncLate = false;
 function syncEntities3D(now, dt) {
   const t = now / 1000;
   const highDetail = (typeof SETTINGS === 'undefined' || SETTINGS.animDetail !== 'low');
@@ -20345,7 +20399,12 @@ function syncEntities3D(now, dt) {
   let popping = false; for (const _k in entityPopFx) { popping = true; break; }
 
   // بررسی حذف/تغییر هر ۶ فریم (≈۱۰ بار در ثانیه)؛ موارد تازه همان فریم ساخته می‌شوند
-  const full = popping || (_syncN++ % 6) === 0 || _syncState !== gameState;
+  const full = popping || _syncLate || (_syncN++ % 6) === 0 || _syncState !== gameState;
+  // ساخت دوبارهٔ مدل‌های تغییرکرده بعد از نوبت در چند فریم پخش می‌شود (مدل قبلی تا آن لحظه دیده می‌شود) تا صفحه نپرد
+  const _bEnd = _syncState !== gameState ? Infinity : performance.now() + 12;
+  let _built = 0;
+  const _late = () => { if (_built++ < 2 || performance.now() < _bEnd) return false; _syncLate = true; return true; };
+  _syncLate = false;
   _syncState = gameState;
   // 1. Sync Cities
   if (full) for (const cid in cityMeshes) {
@@ -20359,7 +20418,7 @@ function syncEntities3D(now, dt) {
     const city = gameState.cities[_cid];
     let entry = cityMeshes[city.id], sig = entry && entry.sig, co = null;
     if (!entry || full) { co = gameState.countries[city.owner]; sig = `${city.owner}_${city.level}_${city.capital}_${city.fallen ? 2 : (city.happiness != null && city.happiness <= 25 ? 1 : 0)}`; }
-    if (!entry || entry.sig !== sig) {
+    if (!entry || (entry.sig !== sig && !_late())) {
       if (entry) {
         cityGroup.remove(entry.group);
         disposeObject3D(entry.group);
@@ -20407,7 +20466,7 @@ function syncEntities3D(now, dt) {
     if (!co) continue;
     const sig = `${hx.owner}`;
     let entry = portMeshes[port.id];
-    if (!entry || entry.sig !== sig) {
+    if (!entry || (entry.sig !== sig && !_late())) {
       if (entry) {
         portGroup.remove(entry.group);
         disposeObject3D(entry.group);
@@ -20433,7 +20492,7 @@ function syncEntities3D(now, dt) {
     const fac = gameState.facilities[_fid];
     let entry = facMeshes[fac.id], sig = entry && entry.sig, co = null;
     if (!entry || full) { co = gameState.countries[fac.owner]; sig = `${fac.owner}_${fac.type}_${fac.level}_${((fac.type === 'factory' || fac.type === 'oilrig' || fac.type === 'oilstore' || fac.type === 'fuelrefinery' || fac.type === 'fueldepot') && typeof MODEL3D !== 'undefined' && MODEL3D.ready) ? 'M' : 'P'}`; }
-    if (!entry || entry.sig !== sig) {
+    if (!entry || (entry.sig !== sig && !_late())) {
       if (entry) {
         facilityGroup.remove(entry.group);
         disposeObject3D(entry.group);
@@ -20513,7 +20572,7 @@ function syncEntities3D(now, dt) {
     const sig = `${u.owner}_${u.type}` + (((u.type === 'thaad' && window.THAAD3D && window.THAAD3D.tpl) || (u.type === 'khordad15' && window.KHORDAD3D && window.KHORDAD3D.tpl) || (u.type === 'bavar373' && window.BAVAR3D && window.BAVAR3D.tpl) || (u.type === 's400' && window.S4003D && window.S4003D.tpl) || (u.type === 'hq9' && window.HQ93D && window.HQ93D.tpl) || (u.type === 'sampt' && window.SAMPT3D && window.SAMPT3D.tpl) || (u.type === 'iris' && window.IRIS3D && window.IRIS3D.tpl)) ? '_glb' : '') + ((LAND_UNIT_TYPES[u.type] && LAND_UNIT_TYPES[u.type].category === 'tank' && typeof window.pgSkin === 'function' && window.pgSkin('tank_skin')) ? '_vt' : '') + ((LAND_UNIT_TYPES[u.type] && LAND_UNIT_TYPES[u.type].category === 'aa' && u.type !== 'aa_nuke' && u.type !== 's400' && typeof window.pgSkin === 'function') ? (window.pgSkin((LAND_UNIT_TYPES[u.type].tier || 1) >= 2 ? 'aa_long_skin' : 'aa_short_skin') ? '_sam' : '') : '') + ((LAND_UNIT_TYPES[u.type] && LAND_UNIT_TYPES[u.type].category === 'infantry' && typeof window.pgSkin === 'function' && window.pgSkin((LAND_UNIT_TYPES[u.type].tier || 1) >= 2 ? 'inf_adv_skin' : 'inf_basic_skin')) ? '_inf' : '') + ((LAND_UNIT_TYPES[u.type] && LAND_UNIT_TYPES[u.type].category === 'artillery' && typeof window.pgSkin === 'function' && window.pgSkin((LAND_UNIT_TYPES[u.type].tier || 1) >= 2 ? 'arty_adv_skin' : 'arty_basic_skin')) ? '_art' : '');
     const targetP = hexToPixel(u.q, u.r);
     let entry = unitMeshes[u.id];
-    if (!entry || entry.sig !== sig) {
+    if (!entry || (entry.sig !== sig && !_late())) {
       if (entry) {
         unitGroup.remove(entry.group);
         disposeObject3D(entry.group);
@@ -21711,9 +21770,15 @@ function getTankerCrowdingPenalty(shipId, q, r) {
 }
 
 function moveTankerSingleWaterStep(ship, goalPort) {
-  const candidates = hexNeighbors(ship.q, ship.r)
-    .filter(n => isPureWaterHex(n.q, n.r))
-    .filter(n => { for (const _k in gameState.ships) { const o = gameState.ships[_k]; if (o.id !== ship.id && !o.sinking && o.q === n.q && o.r === n.r) return false; } return true; });
+  // کشتی‌های نزدیک فقط یک‌بار جمع می‌شوند (قبلاً برای هر مقایسه کل کشتی‌ها دوباره پیمایش می‌شد)
+  let candidates = hexNeighbors(ship.q, ship.r).filter(n => isPureWaterHex(n.q, n.r));
+  const near = [];
+  for (const _k in gameState.ships) {
+    const o = gameState.ships[_k];
+    if (!o || o.id === ship.id || o.sinking) continue;
+    for (let i = 0; i < candidates.length; i++) if (Math.abs(candidates[i].q - o.q) <= 3) { near.push(o); break; }
+  }
+  candidates = candidates.filter(n => !near.some(o => o.q === n.q && o.r === n.r));
 
   if (candidates.length === 0) return false;
 
@@ -21721,31 +21786,42 @@ function moveTankerSingleWaterStep(ship, goalPort) {
   const currKey = hexKey(ship.q, ship.r);
   const currSeaDist = dMap && dMap.has(currKey) ? dMap.get(currKey) : null;
   if (!ship._prevKeys) ship._prevKeys = [];
+  const crowd = (q, r) => {   // همان فرمول getTankerCrowdingPenalty روی کشتی‌های نزدیک
+    let pen = 0;
+    for (let i = 0; i < near.length; i++) {
+      const o = near[i];
+      if (Math.abs(q - o.q) > 3) continue;
+      const d = (Math.abs(q - o.q) + Math.abs(q + r - o.q - o.r) + Math.abs(r - o.r)) / 2;
+      if (d === 0) return 9999;
+      if (d === 1) pen += 3.2; else if (d === 2) pen += 1.25; else if (d === 3) pen += 0.35;
+    }
+    return pen;
+  };
 
-  candidates.sort((a, b) => {
-    const scoreCand = (pt) => {
-      const nk = hexKey(pt.q, pt.r);
-      let s = 0;
-      if (dMap && dMap.has(nk)) {
-        const nd = dMap.get(nk);
-        s += nd;
-        if (currSeaDist !== null && nd >= currSeaDist) s += 1.4;
-      } else if (goalPort) {
-        s += hexDistance(pt, getPortWaterHex(goalPort)) * 1.4;
-      }
-      s += getTankerCrowdingPenalty(ship.id, pt.q, pt.r);
-      if (ship._prevKeys.includes(nk)) s += 2.6;
-      s += Math.random() * 0.45;
-      return s;
-    };
-    return scoreCand(a) - scoreCand(b);
-  });
+  // هر خانه فقط یک‌بار امتیاز می‌گیرد و بهترین انتخاب می‌شود. (قبلاً عدد تصادفی داخل تابع مرتب‌سازی ساخته می‌شد؛
+  // نتیجه ناپایدار بود و دو گوشی در بازی آنلاین می‌توانستند دنیای متفاوتی بسازند)
+  let best = null, bestScore = Infinity;
+  for (const pt of candidates) {
+    const nk = hexKey(pt.q, pt.r);
+    let sc = 0;
+    if (dMap && dMap.has(nk)) {
+      const nd = dMap.get(nk);
+      sc += nd;
+      if (currSeaDist !== null && nd >= currSeaDist) sc += 1.4;
+    } else if (goalPort) {
+      sc += hexDistance(pt, getPortWaterHex(goalPort)) * 1.4;
+    }
+    sc += crowd(pt.q, pt.r);
+    if (ship._prevKeys.includes(nk)) sc += 2.6;
+    sc += Math.random() * 0.45;
+    if (sc < bestScore) { bestScore = sc; best = pt; }
+  }
 
   ship._prevKeys.push(currKey);
   if (ship._prevKeys.length > 4) ship._prevKeys.shift();
 
-  ship.q = candidates[0].q;
-  ship.r = candidates[0].r;
+  ship.q = best.q;
+  ship.r = best.r;
   return true;
 }
 
@@ -22720,6 +22796,7 @@ function renderLoop() {
   const _sceneIdle = (window._shN - (window._camMoveN || 0)) > 20;
   stepCameraDamping(_camMs);
   updateCameraTransform();
+  MB_LOD.update(camZoom, GFX.tier);
   {  // زوم‌اوت زیاد: وضوح رندر روی گوشی کم می‌شود تا کارت گرافیک فشار نیاید (با فاصلهٔ اطمینان تا لرزش نکند)
     const want = camZoom < 0.28 ? 1.0 : (camZoom > 0.36 ? 0 : (window._zoomPRCap || 0));
     if ((window._zoomPRCap || 0) !== want && typeof applyGraphicsSettings === 'function') {
@@ -22885,8 +22962,7 @@ function _pickHexAtScreen0(clientX, clientY, shiftX) {
   if (hits.length > 0) {
     const hit = hits[0];
     if (hit.object.userData && hit.object.userData.hexRecords) {
-      const tileIdx = Math.floor(hit.faceIndex / hit.object.userData.trisPerTile);
-      return hit.object.userData.hexRecords[tileIdx] || null;
+      return hit.object.userData.hexRecords[hit.object.userData.triRec[hit.faceIndex]] || null;
     }
     return hit.object.userData;
   }
